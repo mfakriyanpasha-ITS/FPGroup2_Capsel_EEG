@@ -2,11 +2,9 @@
 
 **Group 2 · Selected Topics in Data Science · Institut Teknologi Sepuluh Nopember**
 
-[Executed notebook](EEG_Temporal_Leakage_Audit_Integrated.ipynb) · [Slide guide](SLIDE_GUIDE.md) · [Run summary](EXECUTION_SUMMARY.md) · [Offline auditor](auditor/USAGE.md)
-
 A random forest classified open and closed eyes with **92.9% balanced accuracy** when individual samples were shuffled. The same model scored **48.1%** when we kept nearby observations away from the test blocks. A classifier using only the row number reached 99.8% on shuffled samples. The timing of this recording can explain surprisingly high scores without any EEG input.
 
-![Balanced accuracy of three models on shuffled, purged and forward splits](figures/slides/slide17.png)
+![Balanced accuracy of three models on shuffled, purged and forward splits].
 
 ## What can the EEG recording tell us?
 
@@ -19,7 +17,7 @@ One participant provided 117 seconds of EEG and video-based eye labels. The vide
 | Can the same channels anticipate closure? | Separate model using a fully open second to predict any closure during the next second | One hit, six misses and eight false warnings in 40 eligible cases. Sensitivity was 14.3% and precision was 11.1%. |
 | Can we assess a microsleep warning? | The outcome required for this test is absent | A new study would need independently labelled events and a separate set of drivers and sessions. |
 
-![Seven eye-closure events and nine issued warnings](figures/slides/slide20.png)
+![Seven eye-closure events and nine issued warnings].
 
 Balanced accuracy averages recall for the two classes. The one-second analyses use different inputs, targets and test periods from the row-level comparison. We explored channel groups on the same test blocks. The forehead result needs confirmation in independent recordings. A next-second target provides no guaranteed warning time.
 
@@ -27,9 +25,7 @@ We used forward–reverse filtering for descriptive analyses. The row classifier
 
 ## Explore the evidence
 
-- The [Integrated notebook](EEG_Temporal_Leakage_Audit_Integrated.ipynb) contains the analysis and all saved outputs. See §4 for signal features, §5.1 for split designs, §5.2A for current state and onset, and §§6–7 for limitations and next steps.
-- The [slide guide](SLIDE_GUIDE.md) links each of the 25 slides to the relevant section, results or original chart. The [slide graphics](figures/slides/) are PNGs generated from their [source tables](outputs/tables/). The notebook regenerates them with [Matplotlib](tools/slide_charts.py).
-- [Accuracy Auditor.html](Accuracy%20Auditor.html) runs locally after download. Tier 1 checks predictions in the browser. The Tier 2 results shown there are examples produced by the [Python module](auditor/temporal_leakage_auditor.py). See the [auditor guide](auditor/USAGE.md) for input formats and limitations.
+- The [Code Ipynb](CodeEEG_TemporalLeakageAudit_Group2.ipynb) contains the analysis and all saved outputs. See §4 for signal features, §5.1 for split designs, §5.2A for current state and onset, and §§6–7 for limitations and next steps.
 - [Evidence manifest](outputs/evidence_manifest.json) records the data, environment, file hashes, measurements and registered checks. The [three source notebooks](sources/original_notebooks/) are archived as supplied for provenance. They predate the integrated analysis.
 
 ## Verify or reproduce
