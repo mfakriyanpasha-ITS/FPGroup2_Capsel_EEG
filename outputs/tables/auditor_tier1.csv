@@ -1,7 +1,0 @@
-dataset,split design,n_test,horizon_s,exposure,median_distance_s,claimed_bacc,proximity_baseline_bacc,verdict,reason
-SYN-A: leakage trap (no signal),Random 80/20,2996,1.0,1.0,0.0078125,0.9798162127440311,0.9994385176866929,HIGH RISK,most test rows sit next to training rows and copying the nearest training label in time reproduces the claimed score; the score is not evidence of a generalisable signal
-SYN-A: leakage trap (no signal),Chronological 80/20 + purge gap,2996,1.0,0.0,13.47265625,0.48415749095051897,0.5,LOW RISK,test rows are temporally separated from training rows
-SYN-B: genuine signal,Random 80/20,2996,1.0,1.0,0.0078125,0.990346663339364,0.9994385176866929,HIGH RISK,most test rows sit next to training rows and copying the nearest training label in time reproduces the claimed score; the score is not evidence of a generalisable signal
-SYN-B: genuine signal,Chronological 80/20 + purge gap,2996,1.0,0.0,13.47265625,0.8913667793315219,0.5,LOW RISK,test rows are temporally separated from training rows
-EEG Eye State,Random 80/20,2996,1.0,1.0,0.0078125,0.9249117916594426,0.9986508120571288,HIGH RISK,most test rows sit next to training rows and copying the nearest training label in time reproduces the claimed score; the score is not evidence of a generalisable signal
-EEG Eye State,Chronological 80/20 + purge gap,2996,1.0,0.0,13.47265625,0.4754786450662739,0.5,LOW RISK,test rows are temporally separated from training rows
