@@ -1,0 +1,8 @@
+segment,start (s),duration (s),duration within 1-15 s,occipital theta / open mean,occipital theta above every open segment,14-channel theta / open mean
+2,1.5,5.34,True,1.07,False,0.9
+4,10.4,2.36,True,1.17,False,1.45
+6,17.0,3.57,True,0.67,False,1.11
+10,26.1,7.89,True,1.07,False,1.0
+12,41.0,5.34,True,0.84,False,1.03
+14,52.0,18.76,False,1.12,False,1.02
+16,86.8,7.59,True,0.88,False,0.91

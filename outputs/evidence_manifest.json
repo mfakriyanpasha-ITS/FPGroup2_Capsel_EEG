@@ -1,0 +1,1832 @@
+{
+  "title": "Evaluating EEG-Based Eye-State Classification for Microsleep Early Warning: A Temporal Leakage Audit",
+  "notebook": "EEG_Temporal_Leakage_Audit_Integrated.ipynb",
+  "generated_utc": "2026-12-16T15:37:57+00:00",
+  "runtime_s": 406.9,
+  "environment": {
+    "python": "3.14.5",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "scipy": "1.16.3",
+    "scikit_learn": "1.7.2",
+    "matplotlib": "3.10.7"
+  },
+  "random_seed": 42,
+  "data": {
+    "file": "data/eeg-headset.csv",
+    "sha256": "15996fffe9f5e9200bc36b08aaa28b1451f69e822363b2897744b4c8674ff185",
+    "matches_notebook3_reference_digests": true
+  },
+  "source_notebooks": [
+    {
+      "file": "sources/original_notebooks/01_eda_eeg_eye_state.ipynb",
+      "sha256": "bb2b82a6cef08c2058277f5a3c5feb9bab860b39e7f12b555451a23d023fdede"
+    },
+    {
+      "file": "sources/original_notebooks/02_modeling_eeg_eye_state.ipynb",
+      "sha256": "ea190653b9a102564c1f7baaf5f8b93d925434eec5ac81018539b0c017a8859d"
+    },
+    {
+      "file": "sources/original_notebooks/EEG_Neuroheadset_Exploratory_Analysis (2).ipynb",
+      "sha256": "b6c53d059c7f47caf780c53b28b03ff41d90e43b379f845509ace1143e3dd27d"
+    }
+  ],
+  "slide_chart_module": {
+    "file": "tools/slide_charts.py",
+    "sha256": "b6d91f8c4f57c7a0a938216366fa97246db0a438fd33a4d3137c322201144a0b"
+  },
+  "auditor_module": {
+    "file": "auditor/temporal_leakage_auditor.py",
+    "sha256": "74d49b207b1546bdd0d94f1ca45bb92433b2250c6a8f646e9f175869e62e6991",
+    "defaults": {
+      "horizon_s": 1.0,
+      "exposure_high": 0.5,
+      "exposure_elevated": 0.1,
+      "proximity_margin": 0.05,
+      "gap_material": 0.05,
+      "gap_strong": 0.15,
+      "alpha": 0.05
+    }
+  },
+  "figures": [
+    {
+      "file": "figures/fig01_artefacts_hide_dependence.png",
+      "title": "Four corrupted samples hide how dependent the EEG samples are",
+      "caption": "Left: lag-1 autocorrelation per channel computed on the raw file and after interpolating the 4 rows with robust |z| > 20. Right: AF3 on a log scale; a single sample is about 72 times the median level. Because Pearson statistics are dominated by such values, the raw-file autocorrelations and correlations reported in source notebook 3 are artefacts of 4 samples, not properties of the EEG.",
+      "sha256": "66d5d116198e9f5be7409276d46ccff5935e684f18e8febf44bab771f05da74e"
+    },
+    {
+      "file": "figures/fig15_eye_state_labels.png",
+      "title": "One 117-second recording contains 24 segments and 12 eye closures",
+      "caption": "The left panel counts samples by eye state. Each stem on the right shows the observed duration of one segment. Four complete closures lasted less than one second. Only the first 21 samples of the last closure appear in the recording. The shaded band shows a duration criterion. Duration alone cannot establish microsleep.",
+      "sha256": "602bd664ab0ed0670302a8d90114aa8eae45632d92dfae56ae4ca7c26e84fc35"
+    },
+    {
+      "file": "figures/fig02_recording_timeline.png",
+      "title": "One 117-second recording, 24 eye-state segments, slow drifts and frontal spikes",
+      "caption": "The 14,980 samples come from one participant. We observed only the first 0.16 s of the last closure. The occipital channels (O1, O2) show no obvious change at eye closure. The frontal channels (AF3, F7) show spikes, mostly near state changes, consistent with blinks or eye movements.",
+      "sha256": "91ac54cc10e37627f57bc75f4aefba03de3f51b72731ece9f71b64e803a00ee1"
+    },
+    {
+      "file": "figures/fig16_o1o2_vs_eye_state.png",
+      "title": "O1 and O2 do not follow the eye-state label",
+      "caption": "Purple bands: eyes closed. Top: band-passed occipital signals. Third panel: relative alpha power at O1 and O2 in 1-s windows moved in 0.25-s steps; correlations use only windows lying inside one eye state. Eyes-closed resting EEG normally shows higher posterior alpha (Barry et al., 2007); here the alpha trace rises and falls as much inside as outside the closed periods.",
+      "sha256": "0bdcaa6a5c209bbc7f6135e3cb344380b7586ea018a414377080e1738223583f"
+    },
+    {
+      "file": "figures/fig17_o1o2_vs_eye_state_slide.png",
+      "title": "O1 and O2 do not follow the eye-state label",
+      "caption": "Slide version of the previous figure: relative alpha power at O1 and O2 in 1-s windows over the whole recording, with the eye-state label below. Correlation with the label is close to zero for both channels.",
+      "sha256": "bfe09c19e14e72833d66f19be3ff2837d96af2479096fcafcddd3e23e1c7dfb4"
+    },
+    {
+      "file": "figures/fig18_eye_state_transitions.png",
+      "title": "Frontal changes are more pronounced around eye transitions",
+      "caption": "Top panels show posterior alpha in half-second windows. Bottom panels show low-pass filtered voltages. The first closure lacks two seconds of preceding data. Only the shorter paired test includes it. The timing of the filtered average cannot establish predictive lead time.",
+      "sha256": "0c7249dcdb80c1393974cec0671384500ba4a7e8626bdc83851dfd929108e902"
+    },
+    {
+      "file": "figures/fig03_single_sample_separation.png",
+      "title": "Single samples barely separate eyes open from eyes closed",
+      "caption": "Left: standardised mean difference per channel after cleaning. Right: class-conditional densities (central 99% of values) for the occipital and two frontal channels. The distributions overlap on every channel; any predictive information must lie in temporal or multivariate structure, which is exactly where leakage can enter.",
+      "sha256": "2ff9a412f01695886152a53c9b24cfe01280dce386904b35e45d346b1028e616"
+    },
+    {
+      "file": "figures/fig19_distributions_and_tests.png",
+      "title": "Row-level tests call 13 of 14 channels significant; segment-level tests call 0",
+      "caption": "Top: violin and box plots of every cleaned channel by eye state (robust z-scores, so channels share one axis). Bottom: significance of the open-closed difference in three steps. With 14,980 rows even negligible differences become 'significant', but the rows are not independent; with one value per segment, the unit that actually varies, the evidence largely disappears.",
+      "sha256": "cbe29e4d297c654cd012cd1c6cc2b7477fb3438eb80cf066184448b412083e4d"
+    },
+    {
+      "file": "figures/fig13_band_power.png",
+      "title": "Neither occipital alpha nor theta rises with eye closure in this recording",
+      "caption": "Left panel shows the ratio of mean relative power in closed and open segments. The other panels show segment values and medians. The Welch windows restart at each segment boundary. Relative theta power alone cannot establish a clinical sleep stage.",
+      "sha256": "4c26c70b0ae8b0d9d7f13a70ab452d616c6a294c930987cc0853c809e0bacde6"
+    },
+    {
+      "file": "figures/fig20_occipital_spectrum_ratios.png",
+      "title": "Open and closed spectra overlap at O1 and O2; theta/alpha shows no significant shift",
+      "caption": "Left and middle: mean power spectrum of all 1-s windows inside open and closed segments (segments >= 1 s). Shaded: theta (4-8 Hz) and alpha (8-13 Hz). Right: theta/alpha ratio per segment, the ratio that should rise when theta replaces the waking alpha rhythm at the transition to sleep. Mann-Whitney U across segments.",
+      "sha256": "78a6bf81c4d7645e5d76c9cabbc637c8ceaa95e35849a846902c999dd27958c8"
+    },
+    {
+      "file": "figures/fig04_channel_correlation.png",
+      "title": "After cleaning, the strongest channel coupling is AF3-AF4 (r = 0.94)",
+      "caption": "Neighbouring and mirror-image frontal channels are strongly correlated, consistent with a shared ocular or reference component. The near-perfect correlations in the raw file (e.g. FC5-O1 = 1.00) disappear after interpolating 4 samples.",
+      "sha256": "202e2c423bfff8187db1f4bff0ef84758b8a819e5df26743a4bfeea100bb3803"
+    },
+    {
+      "file": "figures/fig21_correlation_structure.png",
+      "title": "The channels share much of their signal; raw-file 'perfect' correlations are artefacts",
+      "caption": "Left: Pearson correlation on the raw file, dominated by four rows with extreme values in 13 or 14 channels. Middle: rank correlation of the cleaned channels. Right: rank correlation between relative band powers of two occipital and two frontal channels in non-overlapping 1-s windows.",
+      "sha256": "389eaae4a09ab8bc85e314d3aed3c0d2547c0bee0e981a0246049dc2734a8d78"
+    },
+    {
+      "file": "figures/fig05_temporal_dependence.png",
+      "title": "Neighbouring samples are near-copies: features and labels persist for seconds",
+      "caption": "Left: autocorrelation function of every cleaned channel. The purge buffer (where the median channel drops below 0.2) and the embargo (where the 90th-percentile channel does) are derived from this curve, not chosen by hand. Right: probability that two rows a given lag apart carry the same label. A random 80/20 split puts almost every test row one sample away from a training row whose label agrees 99.8% of the time.",
+      "sha256": "0e4a2fc386d6d91cfeb359c8a35915cbf8a025b1a0012ebd4c09fa9d169bc433"
+    },
+    {
+      "file": "figures/fig22_rolling_statistics.png",
+      "title": "Every channel drifts slowly, so each part of the recording has its own level",
+      "caption": "Left: 1-s rolling mean and standard deviation (blue) and 10-s moving average (orange) of four channels, purple bands = eyes closed. Right: mean of each channel in five consecutive blocks of the recording, relative to the whole recording, with the share of closed-eye rows per block. Slow drift may encode elapsed time and help a model recognise which part of the recording a row comes from.",
+      "sha256": "e884b4fa4e408d1ca0b9df3e1e221b9f04d3d2d21b37df61be10a45cbeaf7c3f"
+    },
+    {
+      "file": "figures/fig06_protocol_comparison.png",
+      "title": "Only the random split looks accurate; time-aware protocols score at or near chance",
+      "caption": "Balanced accuracy of three classifiers under six evaluation protocols (orange = random row-level split, blue = time-aware; Rand. = random 5-fold, Chron. = chronological 80/20, Block = blocked, Purge = purged blocked, P+E = purged + embargoed, Fwd. = forward-chaining). Dots are individual folds. Chance is 0.50 (dashed); the majority baseline scores exactly 0.50 everywhere and is omitted. Fold scores below chance in time-aware protocols may reflect non-stationarity between distant parts of the recording (Section 5.2).",
+      "sha256": "734dd3d9ab53502cc68695267b87c1f5b6b4e11deac8bc6c626a1b654c222fed"
+    },
+    {
+      "file": "figures/fig07_nearest_training_sample.png",
+      "title": "In a random split, a test sample's best match is usually its own neighbour in time",
+      "caption": "Left: cumulative distribution of the time between each test row and the closest training row, per protocol. The median distance to the nearest training row was one sample (7.8 ms) in the random split. Right: for each test row, the most similar training row in feature space; its label agreement (balanced accuracy) is the score a 1-NN classifier would obtain. Under the random split the match is almost always a temporal neighbour; under purged blocked CV it is tens of seconds away and its label agrees only at chance level.",
+      "sha256": "6ba7f6044e3adbf7e42a4c35eacc16ed42db7a779580a8a73784eb15449cc6e1"
+    },
+    {
+      "file": "figures/fig08_mechanisms.png",
+      "title": "Temporal proximity can support high scores on shuffled rows",
+      "caption": "A: a 1-nearest-neighbour model whose only input is the row number reaches near-perfect balanced accuracy under the random split. B: random-forest scores with the true labels (diamond) and with labels rotated in time by 10-90% of the recording (grey; 29 rotations), which keeps all autocorrelation but destroys any real EEG-label link. The random split scores misaligned labels as highly as the real ones. C: a random forest predicts the time stamp of held-out rows from the EEG alone, so the features act as a clock that lets a model look up the label of the nearby training rows.",
+      "sha256": "b352b50b287a809160521cf2beea75b2b66c7ff9b8f45f1809907bfaf68d47e4"
+    },
+    {
+      "file": "figures/fig09_dose_response.png",
+      "title": "The further a test row is from training data, the closer the score is to chance",
+      "caption": "Left: about 20% of the recording is held out as chunks of increasing length (1 sample = random split). The EEG model and a model that sees only the row number decay together. Right: within one design (8-s chunks, 10 seeds), test rows are grouped by their distance to the nearest training row; n gives the rows per group.",
+      "sha256": "8c55305175a52a52f2958ff5d44627bcbc60764cc478e8fd4278f045c3031073"
+    },
+    {
+      "file": "figures/fig10_sensitivity.png",
+      "title": "The collapse to chance is robust to buffer size, channel choice and feature type",
+      "caption": "The channel comparisons use a random holdout. The last row uses five stratified folds for the random score and four blocks containing both classes for the time-based score. See the coverage table above.",
+      "sha256": "20610781165cc794616963ce20851d3e8f3e0b081c2ec4506c6df09a0eaf819d"
+    },
+    {
+      "file": "figures/fig11_synthetic_ground_truth.png",
+      "title": "With known ground truth, the random split reports ~0.99 whatever the real signal",
+      "caption": "For each signal strength the same labels and noise are used; only the class shift changes. Ground truth is the score of a model trained on the whole series and tested on three independently generated series. The random split is uninformative about the true signal (it is ~0.99 even when there is none), whereas purged blocked cross-validation tracks the truth, slightly conservatively.",
+      "sha256": "735b2f82b294ca44d949908ae14108a7f4705e74a614ce5c68c0114318cade85"
+    },
+    {
+      "file": "figures/fig12_auditor_validation.png",
+      "title": "Retraining distinguishes the two simulated cases",
+      "caption": "All three shuffled prediction files trigger a Tier 1 warning. In Tier 2 only SYN-B exceeds its circular-shift reference at the chosen significance level. The EEG assessment uses single readings.",
+      "sha256": "be020dc118b4530a146088cbb966cc443e8b66b18af6a459121d6a5b1fab970b"
+    },
+    {
+      "file": "figures/fig14_microsleep_evidence_chain.png",
+      "title": "What would a microsleep warning study need?",
+      "caption": "The recording ended during the last closure. This checklist summarises the available evidence. Closure duration alone cannot label a sleep event.",
+      "sha256": "b822d673831a35d659d9cbf013bfedaae702507e7fcd760c8148d78de5c96152"
+    },
+    {
+      "file": "figures/slides/slide10.png",
+      "title": "Slide 10. Eye-state timeline and observed duration of each closure",
+      "caption": "Eye-state timeline and observed duration of each closure",
+      "sha256": "30b4511875627e61d3423f2f6d8165009c8fd437582247f8bfd6d37ff7be1ca9"
+    },
+    {
+      "file": "figures/slides/slide11.png",
+      "title": "Slide 11. Correlations before and after interpolation",
+      "caption": "Correlations before and after interpolation",
+      "sha256": "abaca85aa8b8d8cf534339d77fc55bda8bffe69ffaee607c15dea1445fd6ae3c"
+    },
+    {
+      "file": "figures/slides/slide12.png",
+      "title": "Slide 12. Relative alpha power at O1 and O2",
+      "caption": "Relative alpha power at O1 and O2",
+      "sha256": "256e203f6b5af37bb3d21d4c922cc63ef45a3800c2cfd122cffb1d7aa5dc504d"
+    },
+    {
+      "file": "figures/slides/slide13.png",
+      "title": "Slide 13. Signal amplitude around seven eye closures",
+      "caption": "Signal amplitude around seven eye closures",
+      "sha256": "907e6ac4563c4c56906d1c73569e0b53df9cd0b260e69f2638ad50ba5b1a0e39"
+    },
+    {
+      "file": "figures/slides/slide14.png",
+      "title": "Slide 14. Descriptive AUC of short-term signal changes",
+      "caption": "Descriptive AUC of short-term signal changes",
+      "sha256": "5afcaa31db2bac9eda35b69aac03b61ac42af789646f328721f07a9d8a6da2a5"
+    },
+    {
+      "file": "figures/slides/slide15.png",
+      "title": "Slide 15. Correlation between measurements at increasing time lags",
+      "caption": "Correlation between measurements at increasing time lags",
+      "sha256": "d6563207d297759e4db7441f10628cfb9e029de0a540ee11298a4b143b635c20"
+    },
+    {
+      "file": "figures/slides/slide16.png",
+      "title": "Slide 16. Mean balanced accuracy with shuffled samples",
+      "caption": "Mean balanced accuracy with shuffled samples",
+      "sha256": "abbf99a6f30f72b28fffb4edb3b8dd18141a09b22098e9b48b115e2bea7fb22d"
+    },
+    {
+      "file": "figures/slides/slide17.png",
+      "title": "Slide 17. Mean balanced accuracy under three evaluation protocols",
+      "caption": "Mean balanced accuracy under three evaluation protocols",
+      "sha256": "8bc7e78909ee541ef109166cf6649810cf87a15af956ecbc037bcf820a327f74"
+    },
+    {
+      "file": "figures/slides/slide18.png",
+      "title": "Slide 18. A control using row position alone",
+      "caption": "A control using row position alone",
+      "sha256": "0c8b9653951ac6406dac7b5f8fcee1eae12cae51cdef4e5b791659dcf3e9f22a"
+    },
+    {
+      "file": "figures/slides/slide19.png",
+      "title": "Slide 19. Current eye state in 80 held-out seconds",
+      "caption": "Current eye state in 80 held-out seconds",
+      "sha256": "fb7f171651de028e112e9f2342df86d7dd28d9491a0c005faebb28f24968749e"
+    },
+    {
+      "file": "figures/slides/slide20.png",
+      "title": "Slide 20. Warnings and missed onsets in 40 eligible windows",
+      "caption": "Warnings and missed onsets in 40 eligible windows",
+      "sha256": "a2d95735a9e0b450685729b896c5a23d18eac5e306cbe959bc96a7b7ce76032d"
+    },
+    {
+      "file": "figures/slides/slide23.png",
+      "title": "Slide 23. Tier 2 results for simulated data and EEG",
+      "caption": "Tier 2 results for simulated data and EEG",
+      "sha256": "0c7438e25ccc6d1eeea8d5f2922b249850a1b92428af85acf309df8759d2637e"
+    }
+  ],
+  "tables": [
+    {
+      "file": "outputs/tables/reconciliation_raw_vs_cleaned.csv",
+      "section": "3.4",
+      "sha256": "ba4b4e527bbab265c249d66a4dfbf629ab7d23639fe4094f2b19ea397c2c232b"
+    },
+    {
+      "file": "outputs/tables/data_quality_by_channel.csv",
+      "section": "4.1",
+      "sha256": "0ebd79eff7b585a02a01e7346368a0a3bd0f53af33f6b3a33b3fb90964129cc0"
+    },
+    {
+      "file": "outputs/tables/descriptive_statistics_cleaned.csv",
+      "section": "4.1",
+      "sha256": "9b96ce9767057927377e2accccf67ac07908fb603bbc3a86b2a00375c36e7cc0"
+    },
+    {
+      "file": "outputs/tables/eye_state_segments.csv",
+      "section": "4.2",
+      "sha256": "605400d48ddd07d9ccd539f49c019aba02426d57b86cdae75c1fa9ac3f0d539b"
+    },
+    {
+      "file": "outputs/tables/transition_effects.csv",
+      "section": "4.3",
+      "sha256": "4f9275352a6283972c173259e1d778d4fd6fdff7c886752ced807aa8cacc623b"
+    },
+    {
+      "file": "outputs/tables/class_separation_single_channel.csv",
+      "section": "4.4",
+      "sha256": "cca04901e2f6f7b6941a3004a20c709208ad9c87ad95a68aff04486aa5cefc47"
+    },
+    {
+      "file": "outputs/tables/open_closed_tests_three_steps.csv",
+      "section": "4.4",
+      "sha256": "8877c9e3b80dd9c242ed6a4ce4fd7a3a7eb97399d3db45c9e4f41fdf2623585b"
+    },
+    {
+      "file": "outputs/tables/window_feature_auc.csv",
+      "section": "4.4A",
+      "sha256": "2c262c6f89b1a43846f429f70bbbc0ba33e0d7a5e72884c5a37b17a38be20bb7"
+    },
+    {
+      "file": "outputs/tables/bandpower_tests_primary.csv",
+      "section": "4.5",
+      "sha256": "7dbc401cacfce81862d7dce528c6416ac576aa16539eae8df7abded2c0b3920f"
+    },
+    {
+      "file": "outputs/tables/bandpower_tests_sensitivity.csv",
+      "section": "4.5",
+      "sha256": "3e60bbc355fdadf108665119db5bc0f0f79a20a15f7daec0f7ddcbffe1b8a72e"
+    },
+    {
+      "file": "outputs/tables/bandpower_method_comparison.csv",
+      "section": "4.5",
+      "sha256": "f82680f7fa9101511f3248da891a03c4d7b8f65ee332ca600d9d2e4211aa0246"
+    },
+    {
+      "file": "outputs/tables/band_ratio_tests.csv",
+      "section": "4.5",
+      "sha256": "50be98df1fc06487fde198fae36ee6b29f4fb23b39c50b0b29b9782a2f33a0c7"
+    },
+    {
+      "file": "outputs/tables/microsleep_candidate_check.csv",
+      "section": "4.5",
+      "sha256": "c5a3b56d36874fb82997d64bf80b43a11eaac2fc0b6ad022d4b9a6bd3dcdc338"
+    },
+    {
+      "file": "outputs/tables/band_feature_correlation.csv",
+      "section": "4.6",
+      "sha256": "6035ad673de3a5d9d56f3fbf739891e09651c84267e3a063e21d359a7fd7d0d4"
+    },
+    {
+      "file": "outputs/tables/temporal_dependence_by_channel.csv",
+      "section": "4.7",
+      "sha256": "9637b407f8b72a45d0f4ff8fdba41e5e147008a75f38b744694374e1463b33bd"
+    },
+    {
+      "file": "outputs/tables/block_level_by_channel.csv",
+      "section": "4.7",
+      "sha256": "0ff9425f907aff5c9ecc954238726379a3cb240330b264aa38b369a21f0fb456"
+    },
+    {
+      "file": "outputs/tables/protocol_fold_design.csv",
+      "section": "5.1",
+      "sha256": "b937ff8fcd2919c0bc4a24132a49da2685c8a93780982ca3db4f98ec65c7b3b7"
+    },
+    {
+      "file": "outputs/tables/protocol_results_by_fold.csv",
+      "section": "5.1",
+      "sha256": "27218788a51448597deb20cc4c7e144312a2d63a83a947df9b0c59a087b4cc80"
+    },
+    {
+      "file": "outputs/tables/protocol_balanced_accuracy_mean.csv",
+      "section": "5.1",
+      "sha256": "2bcb395011c41b3ae0f3be88b66068a0462eef3aa76ae70ca2b7bac81bf5424d"
+    },
+    {
+      "file": "outputs/tables/protocol_roc_auc_mean.csv",
+      "section": "5.1",
+      "sha256": "7f8b881769a3f81ab658f5f1bb6d978ba33a7058f8300039f49594524c053687"
+    },
+    {
+      "file": "outputs/tables/nearest_training_sample.csv",
+      "section": "5.2",
+      "sha256": "22d6da611a6a2f32551e9d8b9c2849c277dc6105c1c5facc8e386966d08ec9d8"
+    },
+    {
+      "file": "outputs/tables/mechanism_time_index_only.csv",
+      "section": "5.2",
+      "sha256": "864c613e982e39bf364eb73f9d7138d3a92befcf215063d0ec4210d67d05dc5c"
+    },
+    {
+      "file": "outputs/tables/mechanism_circular_shift_null.csv",
+      "section": "5.2",
+      "sha256": "3a3b6b0c628809f30db5e52673c3c142887070e28458aab478f81526bd6626c6"
+    },
+    {
+      "file": "outputs/tables/mechanism_eeg_as_clock.csv",
+      "section": "5.2",
+      "sha256": "6f41b93a8e4f6f424d7e3936717170702c397429b1a4074bae579aa716885b23"
+    },
+    {
+      "file": "outputs/tables/dose_response_chunk_length.csv",
+      "section": "5.2",
+      "sha256": "4ab9f85e4db7b9a7950b7325fb24cefbad389def67aebca4fda671453dcd332f"
+    },
+    {
+      "file": "outputs/tables/dose_response_distance.csv",
+      "section": "5.2",
+      "sha256": "fdcc5852d920b9f09e2ea327bde3d6c5086297b3eb8eead58a29dcfa82e10db3"
+    },
+    {
+      "file": "outputs/tables/sensitivity_purge_size.csv",
+      "section": "5.2",
+      "sha256": "c489dd0a2ceac58e4ba13009ad07f492c24c1c636bbe205e1835cc952ed42d05"
+    },
+    {
+      "file": "outputs/tables/sensitivity_feature_sets.csv",
+      "section": "5.2",
+      "sha256": "ee823e0f0abf4b4b4bf8c2528559b0d80dd0e73b8eef935c729760c25ada6432"
+    },
+    {
+      "file": "outputs/tables/band_window_coverage.csv",
+      "section": "5.2",
+      "sha256": "a9db155a826f2934852ffe163ab3b9214f187ab017afb6e0f37102086e5e87ee"
+    },
+    {
+      "file": "outputs/tables/window_classifier_scores.csv",
+      "section": "5.2A",
+      "sha256": "4c803ffcefd99ade04d539b1143d57fcf20f8869d37c2844d44dbd480ec019a5"
+    },
+    {
+      "file": "outputs/tables/window_predictions.csv",
+      "section": "5.2A",
+      "sha256": "46dbc0209e262b8043a78ca545f5434c003e02eeee0cd6d20cdf187d8f8cf68f"
+    },
+    {
+      "file": "outputs/tables/window_test_blocks.csv",
+      "section": "5.2A",
+      "sha256": "5af6ae2a6d14759895c344c422284d441d8ae6a25486b3c6d3463426e6fc034e"
+    },
+    {
+      "file": "outputs/tables/eye_closure_onsets.csv",
+      "section": "5.2A",
+      "sha256": "96430a9aeb99b4db1b83f82d9b78be44b1380563df4527269d3b6cb1bbc19e95"
+    },
+    {
+      "file": "outputs/tables/synthetic_ground_truth_sweep.csv",
+      "section": "5.3",
+      "sha256": "82c562b9bfe303691f7a74fbfba63efaa0de2437489312734d7ad5e98dc5cfbf"
+    },
+    {
+      "file": "outputs/tables/auditor_tier1.csv",
+      "section": "5.4",
+      "sha256": "465a4fd631bf045f8a59611bba52d9347fb309fb838feef2dfac2e4a50a0d308"
+    },
+    {
+      "file": "outputs/tables/auditor_tier2.csv",
+      "section": "5.4",
+      "sha256": "2240c0d99a9796d16c6b0275a3ad5ee6551b6faaae10d0f3fc19aae77485835a"
+    },
+    {
+      "file": "outputs/tables/narrative_claims_check.csv",
+      "section": "7",
+      "sha256": "7a1878f9c4f98fddf4f51700bd76970007edde35b189563d5e7c2fbc50662ad1"
+    }
+  ],
+  "evidence": {
+    "data.file_sha256": {
+      "value": "15996fffe9f5e9200bc36b08aaa28b1451f69e822363b2897744b4c8674ff185",
+      "description": "SHA-256 of data/eeg-headset.csv",
+      "section": "3.1"
+    },
+    "data.n_rows": {
+      "value": 14980,
+      "description": "Rows in the source file",
+      "section": "3.1"
+    },
+    "data.n_open": {
+      "value": 8257,
+      "description": "Rows labelled eyes open (code 1)",
+      "section": "3.1"
+    },
+    "data.n_closed": {
+      "value": 6723,
+      "description": "Rows labelled eyes closed (code 2)",
+      "section": "3.1"
+    },
+    "data.duration_s": {
+      "value": 117.03,
+      "description": "Recording length at the nominal 128 Hz",
+      "section": "3.1"
+    },
+    "data.digest_matches_reference": {
+      "value": true,
+      "description": "Digests equal notebook-3 references",
+      "section": "3.1"
+    },
+    "artifact.n_rows": {
+      "value": 4,
+      "description": "Rows with robust |z| > 20 on any channel",
+      "section": "3.3"
+    },
+    "artifact.rows": {
+      "value": [
+        898,
+        10386,
+        11509,
+        13179
+      ],
+      "description": "Indices of artefact rows",
+      "section": "3.3"
+    },
+    "artifact.flagged_at_z50": {
+      "value": 4,
+      "description": "Rows flagged at |z| > 50",
+      "section": "3.3"
+    },
+    "reconcile.lag1_F7_raw": {
+      "value": 0.426,
+      "description": "Lag-1 autocorrelation of F7 on raw data",
+      "section": "3.4"
+    },
+    "reconcile.lag1_median_raw": {
+      "value": 0.113,
+      "description": "Median lag-1 autocorrelation, raw",
+      "section": "3.4"
+    },
+    "reconcile.lag1_min_clean": {
+      "value": 0.91,
+      "description": "Minimum lag-1 autocorrelation, cleaned",
+      "section": "3.4"
+    },
+    "reconcile.lag1_max_clean": {
+      "value": 0.989,
+      "description": "Maximum lag-1 autocorrelation, cleaned",
+      "section": "3.4"
+    },
+    "reconcile.lag1_median_clean": {
+      "value": 0.977,
+      "description": "Median lag-1 autocorrelation, cleaned",
+      "section": "3.4"
+    },
+    "reconcile.lag1_delete_vs_interpolate_maxdiff": {
+      "value": 0.0,
+      "description": "Largest lag-1 difference between deleting and interpolating artefact rows",
+      "section": "3.4"
+    },
+    "reconcile.r_AF3_AF4_raw": {
+      "value": 0.012,
+      "description": "Pearson AF3-AF4, raw",
+      "section": "3.4"
+    },
+    "reconcile.r_AF3_AF4_clean": {
+      "value": 0.943,
+      "description": "Pearson AF3-AF4, cleaned",
+      "section": "3.4"
+    },
+    "quality.n_float_channels": {
+      "value": 14,
+      "description": "Channels stored as float64",
+      "section": "4.1"
+    },
+    "quality.n_missing": {
+      "value": 0,
+      "description": "Missing EEG values",
+      "section": "4.1"
+    },
+    "quality.n_duplicate_rows": {
+      "value": 0,
+      "description": "Exact duplicate rows (EEG + label)",
+      "section": "4.1"
+    },
+    "quality.n_near_constant": {
+      "value": 0,
+      "description": "Constant or near-constant channels",
+      "section": "4.1"
+    },
+    "quality.min_distinct": {
+      "value": 285,
+      "description": "Fewest distinct values in a channel",
+      "section": "4.1"
+    },
+    "quality.max_top_share": {
+      "value": 0.028,
+      "description": "Largest share of a single repeated value",
+      "section": "4.1"
+    },
+    "quality.sd_inflation_max": {
+      "value": 249.0,
+      "description": "Largest raw/cleaned standard-deviation ratio",
+      "section": "4.1"
+    },
+    "eda.pca_pc12_clean": {
+      "value": 0.745,
+      "description": "Variance in PC1+PC2, cleaned",
+      "section": "4.1"
+    },
+    "eda.pca_pc12_raw": {
+      "value": 0.531,
+      "description": "Variance in PC1+PC2, raw (NB3: 0.531)",
+      "section": "4.1"
+    },
+    "eda.pca_n80_clean": {
+      "value": 3,
+      "description": "Components for 80% variance, cleaned",
+      "section": "4.1"
+    },
+    "seg.n_segments": {
+      "value": 24,
+      "description": "Number of eye-state segments",
+      "section": "4.2"
+    },
+    "seg.n_transitions": {
+      "value": 23,
+      "description": "Number of label changes",
+      "section": "4.2"
+    },
+    "seg.n_closed": {
+      "value": 12,
+      "description": "Closed segments",
+      "section": "4.2"
+    },
+    "seg.n_closed_ge1s": {
+      "value": 7,
+      "description": "Closed segments >= 1 s",
+      "section": "4.2"
+    },
+    "seg.median_open_s": {
+      "value": 4.65,
+      "description": "Median open segment (s)",
+      "section": "4.2"
+    },
+    "seg.median_closed_s": {
+      "value": 2.96,
+      "description": "Median closed segment (s)",
+      "section": "4.2"
+    },
+    "seg.shortest_s": {
+      "value": 0.16,
+      "description": "Shortest observed segment (s), truncated by the end of the recording",
+      "section": "4.2"
+    },
+    "seg.longest_s": {
+      "value": 18.76,
+      "description": "Longest segment (s)",
+      "section": "4.2"
+    },
+    "labels.closures_per_min": {
+      "value": 6.2,
+      "description": "Eye closures per minute",
+      "section": "4.2"
+    },
+    "labels.n_closed_lt1s": {
+      "value": 5,
+      "description": "Closed segments observed for less than 1 s, including the incomplete final segment",
+      "section": "4.2"
+    },
+    "labels.median_onset_gap_s": {
+      "value": 9.0,
+      "description": "Median time between closure onsets (s)",
+      "section": "4.2"
+    },
+    "labels.closed_share_rows": {
+      "value": 0.449,
+      "description": "Share of rows labelled closed",
+      "section": "4.2"
+    },
+    "occ.r_alpha_O1": {
+      "value": -0.0,
+      "description": "Point-biserial r, 1-s alpha track at O1 vs eye state",
+      "section": "4.3"
+    },
+    "occ.r_voltage_O1": {
+      "value": 0.02,
+      "description": "Point-biserial r, filtered O1 voltage vs eye state",
+      "section": "4.3"
+    },
+    "occ.r_alpha_O2": {
+      "value": 0.07,
+      "description": "Point-biserial r, 1-s alpha track at O2 vs eye state",
+      "section": "4.3"
+    },
+    "occ.r_voltage_O2": {
+      "value": 0.02,
+      "description": "Point-biserial r, filtered O2 voltage vs eye state",
+      "section": "4.3"
+    },
+    "occ.n_track_windows": {
+      "value": 387,
+      "description": "1-s windows lying inside one eye state (step 0.25 s)",
+      "section": "4.3"
+    },
+    "tr.n_closing": {
+      "value": 7,
+      "description": "Closing transitions with >= 1 s stable on both sides",
+      "section": "4.3"
+    },
+    "tr.n_opening": {
+      "value": 7,
+      "description": "Opening transitions with >= 1 s stable on both sides",
+      "section": "4.3"
+    },
+    "tr.alpha_rose_O1": {
+      "value": 5,
+      "description": "Closings with higher alpha after than before, O1",
+      "section": "4.3"
+    },
+    "tr.alpha_p_close_O1": {
+      "value": 0.69,
+      "description": "Wilcoxon p, alpha before vs after closing, O1",
+      "section": "4.3"
+    },
+    "tr.alpha_fell_open_O1": {
+      "value": 4,
+      "description": "Openings with lower alpha after, O1",
+      "section": "4.3"
+    },
+    "tr.alpha_p_open_O1": {
+      "value": 1.0,
+      "description": "Wilcoxon p, alpha before vs after opening, O1",
+      "section": "4.3"
+    },
+    "tr.alpha_rose_O2": {
+      "value": 6,
+      "description": "Closings with higher alpha after than before, O2",
+      "section": "4.3"
+    },
+    "tr.alpha_p_close_O2": {
+      "value": 0.22,
+      "description": "Wilcoxon p, alpha before vs after closing, O2",
+      "section": "4.3"
+    },
+    "tr.alpha_fell_open_O2": {
+      "value": 4,
+      "description": "Openings with lower alpha after, O2",
+      "section": "4.3"
+    },
+    "tr.alpha_p_open_O2": {
+      "value": 0.81,
+      "description": "Wilcoxon p, alpha before vs after opening, O2",
+      "section": "4.3"
+    },
+    "tr.alpha_before_close_O2": {
+      "value": 0.19,
+      "description": "Mean O2 alpha in the second before closing",
+      "section": "4.3"
+    },
+    "tr.alpha_after_close_O2": {
+      "value": 0.28,
+      "description": "Mean O2 alpha in the second after closing",
+      "section": "4.3"
+    },
+    "tr.frontal_rms_ratio_min": {
+      "value": 0.4,
+      "description": "Smallest median RMS ratio after closing, AF3/F7/AF4",
+      "section": "4.3"
+    },
+    "tr.frontal_rms_ratio_max": {
+      "value": 0.5,
+      "description": "Largest median RMS ratio after closing, AF3/F7/AF4",
+      "section": "4.3"
+    },
+    "tr.frontal_rms_p_max": {
+      "value": 0.016,
+      "description": "Largest Wilcoxon p of the RMS drop, AF3/F7/AF4",
+      "section": "4.3"
+    },
+    "tr.occ_rms_p_min": {
+      "value": 0.16,
+      "description": "Smallest Wilcoxon p of an RMS change at O1/O2 on closing",
+      "section": "4.3"
+    },
+    "eda.max_abs_d_clean": {
+      "value": 0.274,
+      "description": "Largest |Cohen's d| across channels, cleaned",
+      "section": "4.4"
+    },
+    "eda.max_abs_d_channel": {
+      "value": "AF4",
+      "description": "Channel with the largest |d|",
+      "section": "4.4"
+    },
+    "eda.max_single_auc": {
+      "value": 0.607,
+      "description": "Best in-sample single-channel AUC (either direction)",
+      "section": "4.4"
+    },
+    "ladder.sig_step1": {
+      "value": 13,
+      "description": "Channels with p < 0.05, raw rows",
+      "section": "4.4"
+    },
+    "ladder.sig_step2": {
+      "value": 13,
+      "description": "Channels with p < 0.05, cleaned rows",
+      "section": "4.4"
+    },
+    "ladder.sig_step3": {
+      "value": 0,
+      "description": "Channels with p < 0.05, segment means",
+      "section": "4.4"
+    },
+    "ladder.sig_step3_fdr": {
+      "value": 0,
+      "description": "Channels with q < 0.05, segment means",
+      "section": "4.4"
+    },
+    "ladder.min_p_step3": {
+      "value": 0.089,
+      "description": "Smallest segment-level p",
+      "section": "4.4"
+    },
+    "ladder.min_p_step3_channel": {
+      "value": "F7",
+      "description": "Channel with the smallest segment-level p",
+      "section": "4.4"
+    },
+    "ladder.min_q_step3": {
+      "value": 0.75,
+      "description": "Smallest segment-level q",
+      "section": "4.4"
+    },
+    "ladder.max_p_step2": {
+      "value": 0.62,
+      "description": "Largest row-level p, cleaned",
+      "section": "4.4"
+    },
+    "ladder.max_p_step2_channel": {
+      "value": "O1",
+      "description": "Channel with the largest row-level p, cleaned",
+      "section": "4.4"
+    },
+    "window.af4_auc": {
+      "value": 0.3216161616161616,
+      "description": "AF4 first-difference SD, unaltered AUC",
+      "section": "4.4A"
+    },
+    "window.af4_oriented": {
+      "value": 0.6783838383838384,
+      "description": "AF4 first-difference SD, oriented AUC",
+      "section": "4.4A"
+    },
+    "window.full": {
+      "value": 117,
+      "description": "Complete one-second windows",
+      "section": "4.4A"
+    },
+    "window.open": {
+      "value": 55,
+      "description": "Fixed one-second windows, open",
+      "section": "4.4A"
+    },
+    "window.posterior_open": {
+      "value": 8.685154168954483,
+      "description": "Median absolute alpha across O1/O2, open",
+      "section": "4.4A"
+    },
+    "window.closed": {
+      "value": 45,
+      "description": "Fixed one-second windows, closed",
+      "section": "4.4A"
+    },
+    "window.posterior_closed": {
+      "value": 8.383645139087903,
+      "description": "Median absolute alpha across O1/O2, closed",
+      "section": "4.4A"
+    },
+    "window.mixed": {
+      "value": 17,
+      "description": "Fixed one-second windows, mixed",
+      "section": "4.4A"
+    },
+    "bp.windows_open": {
+      "value": 60,
+      "description": "1-s windows, open",
+      "section": "4.5"
+    },
+    "bp.windows_closed": {
+      "value": 47,
+      "description": "1-s windows, closed",
+      "section": "4.5"
+    },
+    "bp.segments_open": {
+      "value": 12,
+      "description": "Open segments >= 1 s",
+      "section": "4.5"
+    },
+    "bp.segments_closed": {
+      "value": 7,
+      "description": "Closed segments >= 1 s",
+      "section": "4.5"
+    },
+    "bp.n_tests": {
+      "value": 56,
+      "description": "Band x channel tests",
+      "section": "4.5"
+    },
+    "bp.n_p_below_05": {
+      "value": 0,
+      "description": "Tests with uncorrected p < 0.05",
+      "section": "4.5"
+    },
+    "bp.min_p": {
+      "value": 0.068,
+      "description": "Smallest uncorrected p",
+      "section": "4.5"
+    },
+    "bp.min_q": {
+      "value": 1.0,
+      "description": "Smallest FDR-adjusted q",
+      "section": "4.5"
+    },
+    "bp.alpha_ratio_O1": {
+      "value": 0.75,
+      "description": "Alpha closed/open ratio at O1",
+      "section": "4.5"
+    },
+    "bp.alpha_p_O1": {
+      "value": 0.17,
+      "description": "Alpha Mann-Whitney p at O1",
+      "section": "4.5"
+    },
+    "bp.alpha_ratio_O2": {
+      "value": 0.91,
+      "description": "Alpha closed/open ratio at O2",
+      "section": "4.5"
+    },
+    "bp.alpha_p_O2": {
+      "value": 0.97,
+      "description": "Alpha Mann-Whitney p at O2",
+      "section": "4.5"
+    },
+    "bp.alt_n_q_below_05": {
+      "value": 0,
+      "description": "Sensitivity pipeline: tests with q < 0.05",
+      "section": "4.5"
+    },
+    "bp.alt_min_p": {
+      "value": 0.059,
+      "description": "Sensitivity pipeline: smallest p",
+      "section": "4.5"
+    },
+    "ratio.n_tests": {
+      "value": 42,
+      "description": "Band-ratio x channel tests",
+      "section": "4.5"
+    },
+    "ratio.n_p_below_05": {
+      "value": 1,
+      "description": "Band-ratio tests with p < 0.05",
+      "section": "4.5"
+    },
+    "ratio.min_p": {
+      "value": 0.045,
+      "description": "Smallest band-ratio p",
+      "section": "4.5"
+    },
+    "ratio.min_q": {
+      "value": 0.92,
+      "description": "Smallest band-ratio q",
+      "section": "4.5"
+    },
+    "ratio.theta_alpha_O1": {
+      "value": 1.24,
+      "description": "Theta/alpha closed/open ratio at O1",
+      "section": "4.5"
+    },
+    "ratio.theta_alpha_p_O1": {
+      "value": 0.23,
+      "description": "Theta/alpha Mann-Whitney p at O1",
+      "section": "4.5"
+    },
+    "ratio.theta_alpha_O2": {
+      "value": 0.85,
+      "description": "Theta/alpha closed/open ratio at O2",
+      "section": "4.5"
+    },
+    "ratio.theta_alpha_p_O2": {
+      "value": 0.17,
+      "description": "Theta/alpha Mann-Whitney p at O2",
+      "section": "4.5"
+    },
+    "ms.closed_episodes": {
+      "value": 12,
+      "description": "Closed episodes",
+      "section": "4.5"
+    },
+    "ms.closed_ge1s": {
+      "value": 7,
+      "description": "Closed episodes >= 1 s",
+      "section": "4.5"
+    },
+    "ms.duration_ok": {
+      "value": 6,
+      "description": "Observed closed-eye segments spanning 1\u201315 s",
+      "section": "4.5"
+    },
+    "ms.occ_theta_min": {
+      "value": 0.67,
+      "description": "Lowest occipital theta ratio",
+      "section": "4.5"
+    },
+    "ms.occ_theta_max": {
+      "value": 1.17,
+      "description": "Highest occipital theta ratio",
+      "section": "4.5"
+    },
+    "ms.occ_theta_above_all_open": {
+      "value": 0,
+      "description": "Episodes with occipital theta above all open segments",
+      "section": "4.5"
+    },
+    "eda.top_corr_pair": {
+      "value": "AF3-AF4",
+      "description": "Most correlated channel pair, cleaned",
+      "section": "4.6"
+    },
+    "eda.top_corr_value": {
+      "value": 0.943,
+      "description": "Its Pearson r",
+      "section": "4.6"
+    },
+    "corr.n_raw_pairs_above_099": {
+      "value": 4,
+      "description": "Raw channel pairs with |r| > 0.99",
+      "section": "4.6"
+    },
+    "corr.n_clean_pairs_above_099": {
+      "value": 0,
+      "description": "Cleaned channel pairs with |r| > 0.99",
+      "section": "4.6"
+    },
+    "corr.median_abs_spearman": {
+      "value": 0.41,
+      "description": "Median |Spearman rho| between cleaned channels",
+      "section": "4.6"
+    },
+    "corr.o1_o2_spearman": {
+      "value": 0.46,
+      "description": "Spearman rho O1-O2, cleaned",
+      "section": "4.6"
+    },
+    "corr.band_n_windows": {
+      "value": 117,
+      "description": "Non-overlapping 1-s windows for band-feature correlation",
+      "section": "4.6"
+    },
+    "corr.band_o1o2_alpha": {
+      "value": 0.51,
+      "description": "Spearman rho, alpha O1 vs O2",
+      "section": "4.6"
+    },
+    "corr.band_o1_af3_alpha": {
+      "value": 0.27,
+      "description": "Spearman rho, alpha O1 vs AF3",
+      "section": "4.6"
+    },
+    "dep.purge_s": {
+      "value": 1.766,
+      "description": "Lag at which the median-channel ACF falls below 0.2 (purge buffer)",
+      "section": "4.7"
+    },
+    "dep.embargo_s": {
+      "value": 3.109,
+      "description": "Extra lag until the 90th-percentile ACF falls below 0.2 (embargo)",
+      "section": "4.7"
+    },
+    "dep.median_acf_1s": {
+      "value": 0.36,
+      "description": "Median-channel ACF at 1 s",
+      "section": "4.7"
+    },
+    "dep.neff_min": {
+      "value": 16,
+      "description": "Smallest effective sample size",
+      "section": "4.7"
+    },
+    "dep.neff_median": {
+      "value": 57,
+      "description": "Median effective sample size",
+      "section": "4.7"
+    },
+    "dep.neff_max": {
+      "value": 113,
+      "description": "Largest effective sample size",
+      "section": "4.7"
+    },
+    "dep.p_same_lag1": {
+      "value": 0.9985,
+      "description": "P(same label) for adjacent rows",
+      "section": "4.7"
+    },
+    "dep.p_same_1s": {
+      "value": 0.852,
+      "description": "P(same label) 1 s apart",
+      "section": "4.7"
+    },
+    "dep.p_same_chance": {
+      "value": 0.505,
+      "description": "P(same label) for independent rows",
+      "section": "4.7"
+    },
+    "roll.drift_range_median_sd": {
+      "value": 2.13,
+      "description": "Median range of the 10-s moving average (in channel SDs)",
+      "section": "4.7"
+    },
+    "roll.drift_range_max_sd": {
+      "value": 2.61,
+      "description": "Largest range of the 10-s moving average (in channel SDs)",
+      "section": "4.7"
+    },
+    "roll.block_level_max_abs": {
+      "value": 0.74,
+      "description": "Largest |block mean| (in channel SDs)",
+      "section": "4.7"
+    },
+    "roll.block_closed_min": {
+      "value": 0.09,
+      "description": "Smallest closed share in a fifth of the recording",
+      "section": "4.7"
+    },
+    "roll.block_closed_max": {
+      "value": 0.78,
+      "description": "Largest closed share in a fifth of the recording",
+      "section": "4.7"
+    },
+    "proto.logistic.Random 5-fold": {
+      "value": 0.626,
+      "description": "Mean balanced accuracy, Logistic regression, Random 5-fold",
+      "section": "5.1"
+    },
+    "proto.logistic.Chronological 80/20": {
+      "value": 0.557,
+      "description": "Mean balanced accuracy, Logistic regression, Chronological 80/20",
+      "section": "5.1"
+    },
+    "proto.logistic.Blocked 5-fold": {
+      "value": 0.454,
+      "description": "Mean balanced accuracy, Logistic regression, Blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.logistic.Purged blocked 5-fold": {
+      "value": 0.442,
+      "description": "Mean balanced accuracy, Logistic regression, Purged blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.logistic.Purged + embargoed 5-fold": {
+      "value": 0.447,
+      "description": "Mean balanced accuracy, Logistic regression, Purged + embargoed 5-fold",
+      "section": "5.1"
+    },
+    "proto.logistic.Forward-chaining 5-fold": {
+      "value": 0.482,
+      "description": "Mean balanced accuracy, Logistic regression, Forward-chaining 5-fold",
+      "section": "5.1"
+    },
+    "proto.knn.Random 5-fold": {
+      "value": 0.962,
+      "description": "Mean balanced accuracy, k-NN (k=5), Random 5-fold",
+      "section": "5.1"
+    },
+    "proto.knn.Chronological 80/20": {
+      "value": 0.43,
+      "description": "Mean balanced accuracy, k-NN (k=5), Chronological 80/20",
+      "section": "5.1"
+    },
+    "proto.knn.Blocked 5-fold": {
+      "value": 0.523,
+      "description": "Mean balanced accuracy, k-NN (k=5), Blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.knn.Purged blocked 5-fold": {
+      "value": 0.465,
+      "description": "Mean balanced accuracy, k-NN (k=5), Purged blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.knn.Purged + embargoed 5-fold": {
+      "value": 0.489,
+      "description": "Mean balanced accuracy, k-NN (k=5), Purged + embargoed 5-fold",
+      "section": "5.1"
+    },
+    "proto.knn.Forward-chaining 5-fold": {
+      "value": 0.482,
+      "description": "Mean balanced accuracy, k-NN (k=5), Forward-chaining 5-fold",
+      "section": "5.1"
+    },
+    "proto.random.Random 5-fold": {
+      "value": 0.929,
+      "description": "Mean balanced accuracy, Random forest, Random 5-fold",
+      "section": "5.1"
+    },
+    "proto.random.Chronological 80/20": {
+      "value": 0.453,
+      "description": "Mean balanced accuracy, Random forest, Chronological 80/20",
+      "section": "5.1"
+    },
+    "proto.random.Blocked 5-fold": {
+      "value": 0.521,
+      "description": "Mean balanced accuracy, Random forest, Blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.random.Purged blocked 5-fold": {
+      "value": 0.481,
+      "description": "Mean balanced accuracy, Random forest, Purged blocked 5-fold",
+      "section": "5.1"
+    },
+    "proto.random.Purged + embargoed 5-fold": {
+      "value": 0.488,
+      "description": "Mean balanced accuracy, Random forest, Purged + embargoed 5-fold",
+      "section": "5.1"
+    },
+    "proto.random.Forward-chaining 5-fold": {
+      "value": 0.475,
+      "description": "Mean balanced accuracy, Random forest, Forward-chaining 5-fold",
+      "section": "5.1"
+    },
+    "proto.honest_min": {
+      "value": 0.43,
+      "description": "Lowest time-aware mean (3 models)",
+      "section": "5.1"
+    },
+    "proto.honest_max": {
+      "value": 0.557,
+      "description": "Highest time-aware mean (3 models)",
+      "section": "5.1"
+    },
+    "proto.fold_min_honest": {
+      "value": 0.287,
+      "description": "Lowest single time-aware fold",
+      "section": "5.1"
+    },
+    "proto.fold_max_honest": {
+      "value": 0.612,
+      "description": "Highest single time-aware fold",
+      "section": "5.1"
+    },
+    "nn.random_within_1s": {
+      "value": 0.94,
+      "description": "Random split: share of test rows whose feature-space NN is within 1 s",
+      "section": "5.2"
+    },
+    "nn.random_within_0.1s": {
+      "value": 0.789,
+      "description": "Random split: share within 0.1 s",
+      "section": "5.2"
+    },
+    "nn.random_median_dt": {
+      "value": 0.0078,
+      "description": "Random split: median |dt| of feature-space NN",
+      "section": "5.2"
+    },
+    "nn.random_label_bacc": {
+      "value": 0.97,
+      "description": "Random split: NN label agreement",
+      "section": "5.2"
+    },
+    "nn.purged_within_1s": {
+      "value": 0.0,
+      "description": "Purged: share within 1 s",
+      "section": "5.2"
+    },
+    "nn.purged_median_dt": {
+      "value": 35.5,
+      "description": "Purged: median |dt| (s)",
+      "section": "5.2"
+    },
+    "nn.purged_label_bacc": {
+      "value": 0.432,
+      "description": "Purged: NN label agreement",
+      "section": "5.2"
+    },
+    "mech.time_only_random": {
+      "value": 0.9983,
+      "description": "Time-index-only 1-NN, random 5-fold",
+      "section": "5.2"
+    },
+    "mech.time_only_purged": {
+      "value": 0.373,
+      "description": "Time-index-only 1-NN, purged blocked",
+      "section": "5.2"
+    },
+    "mech.shift_obs_random": {
+      "value": 0.925,
+      "description": "RF(100) random holdout, true labels",
+      "section": "5.2"
+    },
+    "mech.shift_null_random_mean": {
+      "value": 0.92,
+      "description": "RF(100) random holdout, mean over rotated labels",
+      "section": "5.2"
+    },
+    "mech.shift_null_random_min": {
+      "value": 0.905,
+      "description": "Minimum over rotated labels, random holdout",
+      "section": "5.2"
+    },
+    "mech.shift_p_random": {
+      "value": 0.367,
+      "description": "Permutation p, random holdout",
+      "section": "5.2"
+    },
+    "mech.shift_obs_purged": {
+      "value": 0.486,
+      "description": "RF(100) purged blocked, true labels",
+      "section": "5.2"
+    },
+    "mech.shift_null_purged_mean": {
+      "value": 0.503,
+      "description": "Purged blocked, mean over rotated labels",
+      "section": "5.2"
+    },
+    "mech.shift_null_purged_max": {
+      "value": 0.583,
+      "description": "Purged blocked, max over rotated labels",
+      "section": "5.2"
+    },
+    "mech.shift_p_purged": {
+      "value": 0.7,
+      "description": "Permutation p, purged blocked",
+      "section": "5.2"
+    },
+    "mech.clock_r2_random": {
+      "value": 0.848,
+      "description": "R2 predicting recording time from EEG, random holdout",
+      "section": "5.2"
+    },
+    "mech.clock_mae_random": {
+      "value": 8.2,
+      "description": "MAE (s), random holdout",
+      "section": "5.2"
+    },
+    "mech.clock_mae_blocked": {
+      "value": 35.7,
+      "description": "MAE (s), purged blocked",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L1": {
+      "value": 0.926,
+      "description": "RF mean balanced accuracy, chunk length 1",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L4": {
+      "value": 0.895,
+      "description": "RF mean balanced accuracy, chunk length 4",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L16": {
+      "value": 0.858,
+      "description": "RF mean balanced accuracy, chunk length 16",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L64": {
+      "value": 0.779,
+      "description": "RF mean balanced accuracy, chunk length 64",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L128": {
+      "value": 0.717,
+      "description": "RF mean balanced accuracy, chunk length 128",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L256": {
+      "value": 0.662,
+      "description": "RF mean balanced accuracy, chunk length 256",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L512": {
+      "value": 0.627,
+      "description": "RF mean balanced accuracy, chunk length 512",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L1024": {
+      "value": 0.61,
+      "description": "RF mean balanced accuracy, chunk length 1024",
+      "section": "5.2"
+    },
+    "dose.chunk_rf_L2048": {
+      "value": 0.573,
+      "description": "RF mean balanced accuracy, chunk length 2048",
+      "section": "5.2"
+    },
+    "dose.dist_first_bin": {
+      "value": 0.86,
+      "description": "RF balanced accuracy, test rows <= 0.06 s from training",
+      "section": "5.2"
+    },
+    "dose.dist_last_bin": {
+      "value": 0.505,
+      "description": "RF balanced accuracy, test rows > 4 s from training",
+      "section": "5.2"
+    },
+    "sens.purge_min": {
+      "value": 0.485,
+      "description": "Lowest blocked mean over purge sizes 0-10 s",
+      "section": "5.2"
+    },
+    "sens.purge_max": {
+      "value": 0.522,
+      "description": "Highest blocked mean over purge sizes 0-10 s",
+      "section": "5.2"
+    },
+    "sens.n_windows": {
+      "value": 100,
+      "description": "Pure-label 1-s windows",
+      "section": "5.2"
+    },
+    "sens.window_random": {
+      "value": 0.47,
+      "description": "Band-power RF, random 5-fold over windows",
+      "section": "5.2"
+    },
+    "sens.window_blocked": {
+      "value": 0.486,
+      "description": "Band-power RF, purged blocked",
+      "section": "5.2"
+    },
+    "sens.frontal_random": {
+      "value": 0.816,
+      "description": "Frontal-6 RF, random holdout",
+      "section": "5.2"
+    },
+    "sens.occipital_random": {
+      "value": 0.591,
+      "description": "Occipital-2 RF, random holdout",
+      "section": "5.2"
+    },
+    "coverage.windows": {
+      "value": 82,
+      "description": "Windows included in blocked band-power BA",
+      "section": "5.2"
+    },
+    "coverage.blocks": {
+      "value": 4,
+      "description": "Blocks containing both classes",
+      "section": "5.2"
+    },
+    "onset.overlap": {
+      "value": 3,
+      "description": "Closures lasting at least 1 s and also in the onset test",
+      "section": "5.2A"
+    },
+    "state.n": {
+      "value": 80,
+      "description": "AF3 + AF4 n",
+      "section": "5.2A"
+    },
+    "state.tn": {
+      "value": 25,
+      "description": "AF3 + AF4 tn",
+      "section": "5.2A"
+    },
+    "state.fp": {
+      "value": 23,
+      "description": "AF3 + AF4 fp",
+      "section": "5.2A"
+    },
+    "state.fn": {
+      "value": 4,
+      "description": "AF3 + AF4 fn",
+      "section": "5.2A"
+    },
+    "state.tp": {
+      "value": 28,
+      "description": "AF3 + AF4 tp",
+      "section": "5.2A"
+    },
+    "state.accuracy": {
+      "value": 0.6625,
+      "description": "AF3 + AF4 accuracy",
+      "section": "5.2A"
+    },
+    "state.bacc": {
+      "value": 0.6979166666666667,
+      "description": "AF3 + AF4 bacc",
+      "section": "5.2A"
+    },
+    "state.sensitivity": {
+      "value": 0.875,
+      "description": "AF3 + AF4 sensitivity",
+      "section": "5.2A"
+    },
+    "state.specificity": {
+      "value": 0.5208333333333334,
+      "description": "AF3 + AF4 specificity",
+      "section": "5.2A"
+    },
+    "state.precision": {
+      "value": 0.5490196078431373,
+      "description": "AF3 + AF4 precision",
+      "section": "5.2A"
+    },
+    "onset.n": {
+      "value": 40,
+      "description": "Onset AF3 + AF4 n",
+      "section": "5.2A"
+    },
+    "onset.tn": {
+      "value": 25,
+      "description": "Onset AF3 + AF4 tn",
+      "section": "5.2A"
+    },
+    "onset.fp": {
+      "value": 8,
+      "description": "Onset AF3 + AF4 fp",
+      "section": "5.2A"
+    },
+    "onset.fn": {
+      "value": 6,
+      "description": "Onset AF3 + AF4 fn",
+      "section": "5.2A"
+    },
+    "onset.tp": {
+      "value": 1,
+      "description": "Onset AF3 + AF4 tp",
+      "section": "5.2A"
+    },
+    "onset.accuracy": {
+      "value": 0.65,
+      "description": "Onset AF3 + AF4 accuracy",
+      "section": "5.2A"
+    },
+    "onset.bacc": {
+      "value": 0.4502164502164502,
+      "description": "Onset AF3 + AF4 bacc",
+      "section": "5.2A"
+    },
+    "onset.sensitivity": {
+      "value": 0.14285714285714285,
+      "description": "Onset AF3 + AF4 sensitivity",
+      "section": "5.2A"
+    },
+    "onset.specificity": {
+      "value": 0.7575757575757576,
+      "description": "Onset AF3 + AF4 specificity",
+      "section": "5.2A"
+    },
+    "onset.precision": {
+      "value": 0.1111111111111111,
+      "description": "Onset AF3 + AF4 precision",
+      "section": "5.2A"
+    },
+    "onset_baseline.n": {
+      "value": 40,
+      "description": "Always open onset n",
+      "section": "5.2A"
+    },
+    "onset_baseline.tn": {
+      "value": 33,
+      "description": "Always open onset tn",
+      "section": "5.2A"
+    },
+    "onset_baseline.fp": {
+      "value": 0,
+      "description": "Always open onset fp",
+      "section": "5.2A"
+    },
+    "onset_baseline.fn": {
+      "value": 7,
+      "description": "Always open onset fn",
+      "section": "5.2A"
+    },
+    "onset_baseline.tp": {
+      "value": 0,
+      "description": "Always open onset tp",
+      "section": "5.2A"
+    },
+    "onset_baseline.accuracy": {
+      "value": 0.825,
+      "description": "Always open onset accuracy",
+      "section": "5.2A"
+    },
+    "onset_baseline.bacc": {
+      "value": 0.5,
+      "description": "Always open onset bacc",
+      "section": "5.2A"
+    },
+    "onset_baseline.sensitivity": {
+      "value": 0.0,
+      "description": "Always open onset sensitivity",
+      "section": "5.2A"
+    },
+    "onset_baseline.specificity": {
+      "value": 1.0,
+      "description": "Always open onset specificity",
+      "section": "5.2A"
+    },
+    "state_alt.n": {
+      "value": 95,
+      "description": "AF3 + AF4 sensitivity n",
+      "section": "5.2A"
+    },
+    "state_alt.tn": {
+      "value": 30,
+      "description": "AF3 + AF4 sensitivity tn",
+      "section": "5.2A"
+    },
+    "state_alt.fp": {
+      "value": 25,
+      "description": "AF3 + AF4 sensitivity fp",
+      "section": "5.2A"
+    },
+    "state_alt.fn": {
+      "value": 6,
+      "description": "AF3 + AF4 sensitivity fn",
+      "section": "5.2A"
+    },
+    "state_alt.tp": {
+      "value": 34,
+      "description": "AF3 + AF4 sensitivity tp",
+      "section": "5.2A"
+    },
+    "state_alt.accuracy": {
+      "value": 0.6736842105263158,
+      "description": "AF3 + AF4 sensitivity accuracy",
+      "section": "5.2A"
+    },
+    "state_alt.bacc": {
+      "value": 0.6977272727272728,
+      "description": "AF3 + AF4 sensitivity bacc",
+      "section": "5.2A"
+    },
+    "state_alt.sensitivity": {
+      "value": 0.85,
+      "description": "AF3 + AF4 sensitivity sensitivity",
+      "section": "5.2A"
+    },
+    "state_alt.specificity": {
+      "value": 0.5454545454545454,
+      "description": "AF3 + AF4 sensitivity specificity",
+      "section": "5.2A"
+    },
+    "state_alt.precision": {
+      "value": 0.576271186440678,
+      "description": "AF3 + AF4 sensitivity precision",
+      "section": "5.2A"
+    },
+    "syn.phi": {
+      "value": 0.98,
+      "description": "AR(1) coefficient of the synthetic features",
+      "section": "5.3"
+    },
+    "syn.lag1_realised": {
+      "value": 0.98,
+      "description": "Realised median lag-1 r of synthetic features",
+      "section": "5.3"
+    },
+    "syn.random_min": {
+      "value": 0.979,
+      "description": "Lowest random-holdout score across delta",
+      "section": "5.3"
+    },
+    "syn.truth_at_0": {
+      "value": 0.504,
+      "description": "True performance at delta = 0",
+      "section": "5.3"
+    },
+    "syn.random_at_0": {
+      "value": 0.98,
+      "description": "Random-holdout score at delta = 0",
+      "section": "5.3"
+    },
+    "syn.mean_abs_err_random": {
+      "value": 0.251,
+      "description": "Mean |error| of random holdout vs truth",
+      "section": "5.3"
+    },
+    "syn.mean_abs_err_blocked": {
+      "value": 0.022,
+      "description": "Mean |error| of purged blocked vs truth",
+      "section": "5.3"
+    },
+    "syn.max_abs_err_blocked": {
+      "value": 0.051,
+      "description": "Max |error| of purged blocked vs truth",
+      "section": "5.3"
+    },
+    "audit.syn_a.tier1_random_verdict": {
+      "value": "HIGH RISK",
+      "description": "Tier 1 verdict, random split",
+      "section": "5.4"
+    },
+    "audit.syn_a.tier1_chrono_verdict": {
+      "value": "LOW RISK",
+      "description": "Tier 1 verdict, chronological split",
+      "section": "5.4"
+    },
+    "audit.syn_a.tier1_proximity": {
+      "value": 0.999,
+      "description": "Proximity baseline, random split",
+      "section": "5.4"
+    },
+    "audit.syn_a.tier1_claimed": {
+      "value": 0.98,
+      "description": "Claimed score, random split",
+      "section": "5.4"
+    },
+    "audit.syn_a.tier1_chrono_claimed": {
+      "value": 0.484,
+      "description": "Claimed score, chronological split",
+      "section": "5.4"
+    },
+    "audit.syn_a.random": {
+      "value": 0.978,
+      "description": "Tier 2 random-split estimate",
+      "section": "5.4"
+    },
+    "audit.syn_a.blocked": {
+      "value": 0.503,
+      "description": "Tier 2 purged blocked estimate",
+      "section": "5.4"
+    },
+    "audit.syn_a.gap": {
+      "value": 0.475,
+      "description": "Tier 2 gap",
+      "section": "5.4"
+    },
+    "audit.syn_a.p": {
+      "value": 0.4,
+      "description": "Tier 2 permutation p",
+      "section": "5.4"
+    },
+    "audit.syn_a.verdict": {
+      "value": "LEAKAGE-DOMINATED",
+      "description": "Tier 2 verdict",
+      "section": "5.4"
+    },
+    "audit.syn_a.truth": {
+      "value": 0.504,
+      "description": "Ground-truth balanced accuracy",
+      "section": "5.4"
+    },
+    "audit.syn_b.tier1_random_verdict": {
+      "value": "HIGH RISK",
+      "description": "Tier 1 verdict, random split",
+      "section": "5.4"
+    },
+    "audit.syn_b.tier1_chrono_verdict": {
+      "value": "LOW RISK",
+      "description": "Tier 1 verdict, chronological split",
+      "section": "5.4"
+    },
+    "audit.syn_b.tier1_proximity": {
+      "value": 0.999,
+      "description": "Proximity baseline, random split",
+      "section": "5.4"
+    },
+    "audit.syn_b.tier1_claimed": {
+      "value": 0.99,
+      "description": "Claimed score, random split",
+      "section": "5.4"
+    },
+    "audit.syn_b.tier1_chrono_claimed": {
+      "value": 0.891,
+      "description": "Claimed score, chronological split",
+      "section": "5.4"
+    },
+    "audit.syn_b.random": {
+      "value": 0.988,
+      "description": "Tier 2 random-split estimate",
+      "section": "5.4"
+    },
+    "audit.syn_b.blocked": {
+      "value": 0.905,
+      "description": "Tier 2 purged blocked estimate",
+      "section": "5.4"
+    },
+    "audit.syn_b.gap": {
+      "value": 0.083,
+      "description": "Tier 2 gap",
+      "section": "5.4"
+    },
+    "audit.syn_b.p": {
+      "value": 0.033,
+      "description": "Tier 2 permutation p",
+      "section": "5.4"
+    },
+    "audit.syn_b.verdict": {
+      "value": "INFLATED, SIGNAL PRESENT",
+      "description": "Tier 2 verdict",
+      "section": "5.4"
+    },
+    "audit.syn_b.truth": {
+      "value": 0.907,
+      "description": "Ground-truth balanced accuracy",
+      "section": "5.4"
+    },
+    "audit.eeg.tier1_random_verdict": {
+      "value": "HIGH RISK",
+      "description": "Tier 1 verdict, random split",
+      "section": "5.4"
+    },
+    "audit.eeg.tier1_chrono_verdict": {
+      "value": "LOW RISK",
+      "description": "Tier 1 verdict, chronological split",
+      "section": "5.4"
+    },
+    "audit.eeg.tier1_proximity": {
+      "value": 0.999,
+      "description": "Proximity baseline, random split",
+      "section": "5.4"
+    },
+    "audit.eeg.tier1_claimed": {
+      "value": 0.925,
+      "description": "Claimed score, random split",
+      "section": "5.4"
+    },
+    "audit.eeg.tier1_chrono_claimed": {
+      "value": 0.475,
+      "description": "Claimed score, chronological split",
+      "section": "5.4"
+    },
+    "audit.eeg.random": {
+      "value": 0.924,
+      "description": "Tier 2 random-split estimate",
+      "section": "5.4"
+    },
+    "audit.eeg.blocked": {
+      "value": 0.486,
+      "description": "Tier 2 purged blocked estimate",
+      "section": "5.4"
+    },
+    "audit.eeg.gap": {
+      "value": 0.438,
+      "description": "Tier 2 gap",
+      "section": "5.4"
+    },
+    "audit.eeg.p": {
+      "value": 0.7,
+      "description": "Tier 2 permutation p",
+      "section": "5.4"
+    },
+    "audit.eeg.verdict": {
+      "value": "LEAKAGE-DOMINATED",
+      "description": "Tier 2 verdict",
+      "section": "5.4"
+    },
+    "audit.cli_matches_notebook": {
+      "value": true,
+      "description": "CLI result equals the in-notebook Tier 1 result",
+      "section": "5.4"
+    },
+    "chain.links_supported": {
+      "value": 1,
+      "description": "Fully observed items in this illustrative checklist",
+      "section": "5.5"
+    }
+  },
+  "narrative_claims_checked": 210,
+  "revision": {
+    "date": "2026-12-17",
+    "note": "Updated wording and figure captions. Regenerated Figures 2 and 22. The timestamp and runtime describe the last full execution."
+  }
+}

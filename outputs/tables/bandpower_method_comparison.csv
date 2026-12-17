@@ -1,0 +1,3 @@
+method,segments (open/closed),alpha O1 ratio (p),alpha O2 ratio (p),theta O1 ratio (p),theta O2 ratio (p),tests with q < 0.05
+"Primary: 1-s windows, 1-40 Hz filter, rel. to 1-30 Hz",12/7,0.75 (0.17),0.91 (0.97),1.04 (0.43),0.89 (0.43),0
+"Sensitivity: 2-s Welch, 0.25-s margins, rel. to 0.5-45 Hz",8/6,0.93 (0.95),1.05 (0.85),0.98 (0.95),0.84 (0.57),0

@@ -1,0 +1,6 @@
+# Preserve the exact file bytes used by the evidence manifest on Windows and Unix.
+*.csv -text
+*.ipynb -text
+*.py -text
+*.json -text
+*.png binary

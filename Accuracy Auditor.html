@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Temporal Leakage Auditor · Group 2</title>
+<style>
+:root{color-scheme:light;--ink:#123455;--muted:#425c73;--slate:#1176a0;--teal:#006f70;--paper:#fff;--bg:#f2f6f9;--panel:#e9f1f6;--line:#cfdee7;--red:#b5411e;--warm:#fff3ee;--amber:#865700;--grey:#c2ccd5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);font:16px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink)}
+main,header>div,footer{max-width:1190px;margin:auto;padding:0 clamp(16px,4.5vw,46px)}
+header{background:#112f4b;color:white;border-bottom:4px solid #12928f;padding:24px 0 25px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.18;letter-spacing:-.02em}
+h1{font-size:clamp(30px,4vw,42px);margin:7px 0}
+h2{font-size:clamp(20px,2.4vw,26px)}
+h3{font-size:16px;margin-bottom:8px}
+header p{color:#deedf5;max-width:790px}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--teal);margin-bottom:8px}
+header .eyebrow{color:#96e7dd}
+main{padding-top:24px}
+section,.box{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:clamp(17px,2.3vw,26px)}
+section{margin-bottom:22px}
+.tool{display:grid;grid-template-columns:minmax(260px,.47fr) minmax(0,1fr);gap:20px;margin-bottom:20px;align-items:start}
+.small,small{font-size:14px;color:var(--muted);line-height:1.45}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible,.drop:focus-within{outline:3px solid var(--slate);outline-offset:3px}
+[hidden]{display:none!important}
+.presets{display:grid;gap:8px;margin:16px 0 20px}
+.presets button{padding:12px 13px;line-height:1.2;border:1px solid var(--line);background:white;text-align:left;border-radius:7px;font-weight:600}
+.presets small{display:block;margin-top:3px;font-size:13px;font-weight:400}
+.presets button:hover,.presets button[aria-pressed=true]{border-color:var(--teal);background:#edf9f7}
+.presets button[aria-pressed=true]{box-shadow:inset 4px 0 var(--teal)}
+.drop{border:2px dashed #91afc2;border-radius:8px;display:block;text-align:center;cursor:pointer;padding:16px 4px;margin:10px 0}
+.drop.over,.drop:hover{background:var(--panel)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop b{color:var(--teal);text-decoration:underline}
+.drop small{display:block;font-size:13px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 8px}
+.fields label{font-size:14px;font-weight:600}
+.fields input{width:100%;padding:9px 10px;border-radius:6px;border:1px solid #9fb6c7;font-size:16px;margin-top:4px;font-weight:400}
+input:disabled{background:var(--bg)}
+#err{color:var(--red);font-size:15px;font-weight:600}
+#err:not(:empty){margin-top:12px}
+#result{padding:0;overflow:hidden}
+.verdict{padding:22px clamp(16px,2.1vw,24px);background:var(--warm);border-top:5px solid var(--red)}
+.verdict[data-v="ELEVATED RISK"]{background:#fff8e5;border-color:var(--amber)}
+.verdict[data-v="LOW RISK"]{background:#ecf9f7;border-color:var(--teal)}
+#vsrc{overflow-wrap:anywhere;font-size:14px;color:var(--muted)}
+#vword{color:var(--red);font-size:clamp(27px,3.5vw,35px);margin:6px 0 9px}
+.verdict[data-v="ELEVATED RISK"] #vword{color:var(--amber)}
+.verdict[data-v="LOW RISK"] #vword{color:var(--teal)}
+#details{padding:20px clamp(16px,2.1vw,24px)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:0 0 18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.figs b{font-size:clamp(20px,2.15vw,28px);line-height:1.2;letter-spacing:-.03em;display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.figs span{display:block;color:var(--muted);font-size:14px;line-height:1.3;margin-top:4px}
+canvas{display:block;width:100%;height:39px;background:var(--grey);border-radius:4px}
+.key{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:14px;margin:10px 0}
+.key i{display:inline-block;height:11px;width:11px;margin-right:5px}
+#save{border:0;background:var(--ink);color:#fff;border-radius:6px;padding:11px 15px;font-weight:600;font-size:14px}
+#save:hover{background:var(--teal)}
+.actions{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-top:18px}
+details{margin:12px 0 0}summary{cursor:pointer;font-size:15px;font-weight:600;color:var(--teal)}
+pre{font-size:13px;background:var(--panel);padding:10px 12px;border-radius:5px;line-height:1.4;overflow:auto}
+code{overflow-wrap:anywhere}
+.intro{margin-top:9px;max-width:88ch;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:14px 0 8px;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:10px 12px;white-space:nowrap}
+th{background:#eaf2f7;font-size:14px}td:first-child,th:first-child{text-align:left}
+td:first-child{font-weight:600}tfoot td{background:var(--panel)}
+#bins{margin-top:12px}
+.barRow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(70px,4fr) 68px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.barRow small{font-size:13px;display:block}
+.track{background:#e6eef3;height:20px;border-radius:3px;overflow:hidden}.fill{height:100%;background:var(--slate)}
+.barRow b{text-align:right;font-variant-numeric:tabular-nums}
+.method{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}
+.method p{font-size:15px;color:var(--muted);margin:5px 0 12px}
+footer{padding-bottom:32px;font-size:14px;color:var(--muted)}
+@media (max-width:975px){.figs{grid-template-columns:repeat(2,1fr)}.figs b{font-size:26px}}
+@media (max-width:765px){.tool,.method{grid-template-columns:1fr}.presets{margin:12px 0}.method{gap:5px}.barRow{grid-template-columns:106px 1fr 61px;gap:7px}}
+@media print{header,header p,header .eyebrow{background:#fff;color:var(--ink)}button,.ctl,footer{display:none}section,.box{break-inside:avoid}.tool{display:block}body{background:white}main,header>div{padding:0}.scroll{overflow:visible}td,th{font-size:11px;padding:6px}}
+</style>
+</head>
+<body>
+<header><div>
+<p class="eyebrow">Group 2 · EEG Eye State · Local research prototype</p>
+<h1>Temporal Leakage Auditor</h1>
+<p>Could nearby training labels explain a model’s score? Compare the model with a baseline that copies the label of the closest training row in time.</p>
+</div></header>
+<main>
+<noscript>This offline auditor requires JavaScript. You can also run the Python command in auditor/USAGE.md.</noscript>
+<div class="tool">
+<aside class="box ctl">
+<p class="eyebrow">Tier 1 · Predictions</p>
+<h2>Choose a split</h2>
+<div class="presets" id="presets">
+<button data-k="random" aria-pressed="true">Random 80/20 split<small>Shuffled training and test rows</small></button>
+<button data-k="chunk" aria-pressed="false">Eight-second chunks<small>Three held-out chunks, 3,072 test rows</small></button>
+<button data-k="chrono" aria-pressed="false">Chronological split<small>Last 20% held out after a 226-row gap</small></button>
+</div>
+<h3>Or use your own predictions</h3>
+<label class="drop" id="drop"><input id="file" type="file" accept=".csv,text/csv"><b>Choose a CSV</b> or drop it here<small>Local processing only · Up to 20 MB</small></label>
+<details>
+<summary>CSV layout and example</summary>
+<p class="small">Keep every row in time order at a constant sampling rate. Use integer class labels and include a prediction for each test row. Mark gaps as <code>unused</code>. The auditor ignores extra columns.</p>
+<pre>y_true,y_pred,split
+0,,train
+0,0,test
+0,,unused
+1,,train
+1,1,test</pre>
+<p class="small">For the full EEG demo, choose <code>outputs/auditor_demo/eeg_random_split_predictions.csv</code>.</p>
+</details>
+<div class="fields">
+<label>Rate (Hz)<input id="fs" type="number" min="0.000001" step="any" value="128"></label>
+<label>Horizon (s)<input id="near" type="number" min="0" step="any" value="1"></label>
+</div>
+<p class="small" id="setting">The EEG examples use 128 samples per second. The horizon sets the largest time gap that counts as exposure.</p>
+<div id="err" role="alert"></div>
+</aside>
+<div class="box" id="result">
+<div class="verdict" id="verdict" data-v="HIGH RISK" aria-live="polite">
+<p id="vsrc"></p>
+<h2 id="vword"></h2>
+<p id="vwhy"></p>
+</div>
+<div id="details">
+<div class="figs">
+<div><b id="model"></b><span>Model balanced accuracy</span></div>
+<div><b id="base"></b><span>Nearest-label balanced accuracy</span></div>
+<div><b id="exposed"></b><span>Test rows within the horizon</span></div>
+<div><b id="median"></b><span>Median time to training data</span></div>
+</div>
+<h3 id="timelineTitle">Training and test rows over time</h3>
+<canvas id="whole" role="img" aria-label="Training, test and unused rows across the recording"></canvas>
+<p id="zoomTitle" class="small" style="margin:10px 0 5px"></p>
+<canvas id="zoom" role="img" aria-label="Split pattern at the start of the recording"></canvas>
+<div class="key"><span><i style="background:var(--slate)"></i>Training</span><span><i style="background:var(--red)"></i>Test</span><span><i style="background:var(--grey)"></i>Unused</span></div>
+<p class="small" id="nRows"></p>
+<div class="actions"><button id="save">Save Tier 1 report (.json)</button><small id="auditMode"></small></div>
+</div>
+</div>
+</div>
+<section id="dist">
+<p class="eyebrow">Tier 1 · Selected split</p>
+<h2>How does the score vary with distance?</h2>
+<p class="intro">Each bar shows the model’s balanced accuracy for a range of distances between a test row and its nearest training row. A dash indicates that the group contains only one observed class.</p>
+<div id="bins"></div>
+<p id="binNote" class="small" style="margin-top:12px"></p>
+</section>
+<section>
+<p class="eyebrow">Tier 2 · Notebook results only</p>
+<h2>What happened after retraining?</h2>
+<p class="intro"><strong>This table always shows the study results.</strong> The Python notebook retrained a 100-tree random forest on three random 80/20 splits and on five contiguous test blocks with a gap on either side. It compared the blocked score with 29 circular shifts of the labels.</p>
+<div class="scroll"><table aria-label="Tier 2 reference results from the Integrated notebook">
+<thead><tr><th>Dataset</th><th>Random BA</th><th>Blocked BA</th><th>Gap</th><th>Reference BA</th><th>Shift p</th></tr></thead>
+<tbody>
+<tr><td>SYN-A · No signal</td><td>97.83%</td><td>50.32%</td><td>47.51 pp</td><td>50.35%</td><td>0.400</td></tr>
+<tr><td>SYN-B · Known signal</td><td>98.85%</td><td>90.50%</td><td>8.35 pp</td><td>90.72%</td><td>0.033</td></tr>
+<tr><td>EEG Eye State</td><td>92.38%</td><td>48.57%</td><td>43.81 pp</td><td>Unknown</td><td>0.700</td></tr>
+</tbody></table></div>
+<p class="small">BA means balanced accuracy. The gap is measured in percentage points. The reference is an independent estimate for simulated data. EEG has no comparable reference. Values are from <code>outputs/tables/auditor_tier2.csv</code>.</p>
+<p class="intro">The synthetic examples both scored highly on random splits. Only the example with a known signal retained a high blocked score. For EEG, the blocked score did not exceed the shifted-label results at the 5% significance level.</p>
+</section>
+<section>
+<p class="eyebrow">Methods and limitations</p>
+<h2>How to read the results</h2>
+<div class="method">
+<div>
+<h3>What the risk levels mean</h3>
+<p><strong>High risk.</strong> At least 50% of test rows have training data within the horizon, and the nearest-label baseline equals or exceeds the model score minus five percentage points.</p>
+<p><strong>Elevated risk.</strong> At least 10% of test rows are exposed and the high-risk rule does not apply.</p>
+<p><strong>Low risk.</strong> Fewer than 10% are exposed. Other sources of leakage may remain.</p>
+</div>
+<div>
+<h3>What this check can establish</h3>
+<p>Balanced accuracy averages recall across the classes in the test set. If two training rows are equally close, the earlier row supplies the baseline label. Tier 1 uses only row order, split roles, labels and predictions.</p>
+<p>The three examples use one 117-second EEG recording and a 100-tree random forest. The main comparison in Section 5.1 of the notebook uses 200 trees and a different evaluation protocol. These figures answer different questions.</p>
+<p>Risk thresholds are heuristics. This check cannot validate generalization to new people, identify microsleep or confirm that an alert is safe to use.</p>
+</div>
+</div>
+</section>
+</main>
+<footer>EEG Eye State · Roesler (2013), UCI Machine Learning Repository · DOI 10.24432/C57G7J · CC BY 4.0. Group 2 added split assignments and model predictions. See <code>auditor/USAGE.md</code> for the Python workflow.</footer>
+<script>
+"use strict";
+const DEMO = {"n":14980,"fs":128,"y":"0188.1683.0465.1302.0538.1457.0267.127.0415.11010.0892.1684.0725.12401.02051.1971.0652.143.0205.152.01189.172.0670.121","random":{"s":"t3.e3.t3.e1.t6.e1.t23.e1.t13.e2.t8.e1.t1.e1.t7.e1.t2.e1.t16.e1.t3.e1.t15.e1.t1.e2.t1.e1.t5.e3.t5.e1.t3.e1.t5.e1.t2.e1.t7.e1.t5.e2.t2.e1.t35.e1.t7.e2.t6.e1.t1.e1.t3.e1.t22.e2.t5.e1.t9.e2.t2.e1.t10.e1.t1.e1.t6.e1.t1.e1.t3.e2.t14.e1.t1.e1.t9.e1.t3.e1.t11.e1.t2.e1.t9.e1.t9.e1.t3.e1.t15.e2.t16.e1.t1.e3.t8.e4.t1.e2.t3.e2.t1.e3.t4.e1.t7.e1.t2.e1.t12.e1.t2.e1.t13.e1.t8.e1.t1.e1.t1.e1.t1.e1.t13.e1.t6.e2.t4.e1.t2.e1.t2.e2.t1.e1.t2.e1.t2.e1.t3.e1.t2.e1.t7.e2.t1.e1.t2.e1.t4.e1.t1.e1.t2.e1.t6.e1.t12.e3.t1.e1.t4.e2.t2.e1.t1.e1.t14.e1.t10.e1.t11.e1.t8.e1.t2.e1.t3.e1.t1.e1.t7.e1.t9.e1.t9.e1.t4.e1.t9.e1.t1.e1.t1.e1.t3.e1.t5.e2.t6.e1.t8.e1.t3.e2.t4.e1.t3.e1.t4.e1.t5.e1.t10.e1.t8.e1.t6.e1.t6.e3.t2.e2.t1.e2.t5.e1.t1.e1.t1.e5.t6.e1.t22.e1.t10.e1.t4.e2.t1.e1.t4.e1.t2.e1.t1.e1.t3.e2.t1.e2.t6.e1.t2.e3.t3.e1.t16.e3.t6.e1.t2.e2.t5.e1.t6.e1.t3.e1.t1.e1.t4.e1.t1.e1.t17.e1.t4.e1.t15.e2.t17.e1.t6.e1.t7.e1.t5.e1.t3.e1.t11.e1.t4.e1.t1.e1.t10.e1.t3.e1.t4.e2.t2.e1.t2.e1.t3.e1.t8.e1.t7.e1.t4.e1.t1.e1.t21.e1.t13.e1.t10.e2.t2.e1.t3.e1.t2.e1.t10.e1.t3.e1.t6.e1.t2.e1.t1.e1.t5.e1.t1.e2.t9.e3.t10.e2.t1.e1.t19.e1.t2.e2.t5.e1.t4.e1.t5.e1.t14.e1.t4.e1.t2.e1.t2.e1.t1.e1.t7.e1.t6.e1.t11.e1.t2.e1.t6.e1.t10.e1.t1.e1.t12.e1.t1.e1.t1.e1.t5.e1.t4.e1.t2.e1.t7.e1.t9.e1.t5.e1.t4.e1.t3.e1.t1.e1.t2.e1.t8.e2.t1.e1.t9.e1.t12.e1.t4.e2.t4.e1.t2.e1.t1.e3.t7.e1.t4.e1.t2.e2.t6.e1.t2.e1.t3.e3.t1.e1.t12.e1.t11.e2.t1.e1.t3.e1.t7.e2.t2.e1.t7.e1.t6.e1.t10.e1.t2.e1.t1.e1.t5.e1.t1.e1.t5.e1.t3.e1.t1.e2.t1.e1.t1.e1.t1.e1.t16.e1.t1.e1.t1.e1.t5.e2.t15.e1.t3.e1.t2.e2.t3.e1.t1.e1.t1.e1.t12.e1.t9.e2.t9.e1.t3.e1.t2.e2.t4.e2.t4.e1.t3.e1.t7.e1.t12.e1.t6.e1.t5.e1.t1.e3.t3.e2.t8.e1.t8.e1.t3.e1.t6.e1.t9.e2.t6.e2.t1.e1.t1.e1.t2.e1.t1.e1.t13.e1.t4.e1.t1.e2.t5.e1.t2.e1.t6.e1.t1.e1.t3.e1.t1.e1.t15.e2.t3.e1.t1.e1.t12.e1.t3.e2.t2.e1.t1.e1.t3.e1.t14.e1.t2.e1.t3.e2.t1.e2.t1.e1.t2.e1.t6.e1.t4.e1.t8.e1.t3.e1.t4.e1.t1.e2.t2.e1.t16.e1.t2.e2.t4.e1.t6.e1.t16.e1.t13.e2.t1.e2.t1.e2.t2.e1.t7.e1.t3.e1.t36.e1.t1.e1.t1.e1.t16.e1.t1.e1.t3.e1.t1.e2.t1.e1.t3.e3.t3.e1.t5.e2.t1.e1.t14.e1.t13.e1.t1.e1.t3.e1.t5.e1.t4.e1.t3.e2.t5.e1.t2.e1.t5.e2.t7.e1.t1.e1.t3.e1.t4.e1.t2.e1.t1.e2.t8.e1.t2.e1.t1.e2.t4.e1.t3.e1.t9.e1.t2.e1.t2.e2.t5.e2.t4.e2.t5.e2.t5.e1.t1.e1.t1.e2.t1.e1.t2.e1.t5.e1.t5.e1.t14.e1.t2.e1.t1.e1.t9.e1.t1.e1.t4.e1.t14.e1.t12.e1.t4.e1.t3.e1.t1.e3.t5.e1.t2.e1.t6.e1.t3.e1.t16.e1.t3.e1.t19.e1.t3.e1.t5.e1.t1.e1.t2.e2.t1.e1.t2.e2.t2.e1.t2.e1.t1.e2.t1.e1.t1.e1.t6.e1.t15.e1.t7.e1.t2.e2.t2.e2.t1.e1.t3.e1.t13.e1.t4.e1.t3.e2.t4.e1.t1.e1.t2.e1.t2.e1.t11.e1.t2.e3.t1.e1.t2.e1.t5.e2.t6.e1.t1.e2.t1.e2.t10.e1.t2.e1.t8.e1.t2.e2.t24.e1.t4.e1.t1.e1.t1.e1.t1.e1.t1.e1.t10.e1.t8.e1.t2.e1.t2.e1.t8.e1.t4.e1.t3.e2.t2.e1.t1.e1.t1.e1.t2.e2.t1.e1.t3.e1.t5.e1.t4.e1.t1.e2.t9.e1.t5.e1.t4.e1.t4.e1.t4.e1.t1.e1.t3.e1.t14.e1.t2.e2.t7.e1.t12.e1.t35.e1.t16.e2.t4.e1.t3.e1.t3.e1.t7.e1.t2.e1.t9.e1.t10.e1.t2.e1.t8.e1.t1.e1.t4.e1.t15.e1.t10.e3.t1.e1.t8.e1.t1.e1.t12.e1.t12.e1.t1.e2.t1.e2.t6.e1.t3.e1.t11.e1.t5.e3.t13.e1.t5.e1.t5.e1.t1.e1.t1.e2.t2.e1.t5.e2.t1.e1.t14.e2.t3.e1.t4.e1.t4.e3.t1.e1.t2.e3.t5.e1.t2.e1.t10.e1.t7.e1.t3.e1.t2.e1.t1.e1.t8.e2.t18.e1.t3.e1.t1.e1.t1.e1.t30.e1.t1.e1.t7.e1.t7.e1.t5.e1.t2.e1.t3.e2.t2.e2.t5.e1.t3.e1.t2.e1.t1.e1.t4.e1.t3.e3.t1.e2.t5.e1.t1.e1.t7.e1.t7.e2.t6.e1.t1.e1.t12.e1.t4.e1.t1.e1.t16.e1.t1.e2.t3.e2.t2.e1.t1.e2.t2.e1.t1.e2.t5.e1.t3.e2.t1.e2.t1.e2.t1.e2.t3.e2.t3.e1.t8.e1.t13.e1.t3.e1.t14.e1.t2.e1.t1.e1.t4.e1.t1.e1.t5.e1.t2.e1.t8.e1.t3.e1.t1.e1.t4.e1.t1.e1.t7.e2.t4.e1.t2.e1.t2.e1.t2.e1.t17.e1.t2.e1.t1.e1.t6.e1.t9.e1.t2.e1.t1.e1.t9.e3.t13.e1.t2.e1.t3.e2.t2.e3.t4.e1.t1.e2.t3.e1.t1.e1.t1.e2.t5.e1.t1.e1.t3.e1.t13.e1.t1.e1.t2.e1.t3.e1.t5.e2.t6.e1.t17.e1.t7.e1.t7.e2.t5.e1.t4.e1.t10.e1.t4.e2.t11.e1.t1.e2.t8.e2.t2.e1.t1.e1.t5.e1.t8.e1.t6.e1.t4.e1.t6.e1.t4.e1.t5.e1.t3.e1.t5.e1.t2.e1.t8.e1.t5.e1.t3.e1.t1.e2.t1.e1.t1.e1.t2.e1.t1.e1.t3.e1.t6.e1.t1.e1.t5.e2.t6.e1.t4.e1.t17.e1.t4.e1.t3.e2.t2.e1.t2.e1.t3.e1.t8.e1.t3.e1.t3.e1.t3.e2.t5.e1.t1.e4.t12.e1.t2.e1.t1.e1.t12.e1.t1.e1.t3.e1.t7.e1.t1.e1.t1.e2.t11.e1.t9.e1.t19.e1.t4.e1.t6.e1.t3.e2.t2.e1.t4.e1.t1.e1.t6.e2.t7.e1.t6.e1.t3.e2.t1.e1.t2.e2.t2.e2.t1.e3.t1.e3.t7.e1.t1.e1.t29.e2.t4.e1.t11.e1.t9.e2.t4.e1.t2.e1.t3.e1.t7.e2.t2.e1.t9.e1.t1.e1.t12.e1.t13.e2.t3.e1.t4.e1.t2.e3.t2.e1.t2.e1.t8.e1.t1.e1.t5.e1.t8.e1.t1.e1.t6.e1.t23.e1.t7.e1.t3.e1.t1.e1.t4.e1.t1.e1.t8.e1.t2.e1.t9.e2.t12.e1.t10.e1.t2.e2.t8.e3.t4.e2.t4.e2.t1.e1.t1.e1.t3.e1.t3.e1.t1.e3.t1.e1.t16.e1.t8.e2.t7.e1.t2.e2.t7.e3.t1.e1.t3.e2.t3.e1.t1.e1.t2.e1.t4.e1.t4.e2.t2.e1.t1.e2.t6.e1.t15.e2.t9.e1.t5.e1.t2.e1.t2.e1.t7.e1.t4.e1.t1.e1.t6.e3.t3.e1.t1.e1.t1.e2.t3.e1.t9.e1.t4.e1.t7.e1.t1.e1.t1.e2.t4.e1.t1.e1.t2.e3.t8.e1.t4.e1.t17.e1.t5.e1.t11.e1.t5.e2.t2.e1.t12.e1.t7.e1.t7.e1.t1.e1.t3.e1.t23.e1.t1.e2.t4.e1.t3.e1.t6.e1.t5.e1.t12.e1.t5.e1.t2.e1.t4.e1.t8.e2.t6.e1.t3.e1.t29.e1.t5.e1.t9.e2.t4.e1.t4.e2.t16.e1.t6.e1.t2.e1.t2.e1.t3.e3.t10.e1.t1.e1.t3.e1.t2.e1.t12.e1.t12.e3.t1.e1.t4.e1.t4.e1.t5.e2.t1.e1.t2.e1.t1.e1.t2.e1.t4.e1.t16.e1.t2.e1.t1.e1.t1.e1.t1.e1.t12.e1.t3.e1.t4.e1.t3.e2.t8.e1.t9.e1.t11.e1.t2.e1.t13.e2.t3.e1.t1.e1.t8.e1.t2.e1.t1.e1.t5.e1.t1.e1.t4.e2.t2.e2.t3.e1.t6.e1.t4.e3.t1.e3.t2.e2.t4.e2.t1.e1.t8.e1.t4.e2.t9.e1.t1.e1.t2.e1.t10.e1.t6.e2.t2.e1.t1.e1.t7.e1.t18.e1.t1.e2.t7.e1.t1.e1.t12.e1.t1.e1.t3.e1.t2.e1.t15.e1.t8.e1.t2.e1.t15.e1.t19.e2.t7.e1.t1.e1.t12.e1.t2.e1.t5.e1.t4.e1.t1.e2.t3.e1.t7.e1.t5.e1.t1.e1.t2.e1.t5.e1.t8.e1.t1.e1.t1.e1.t5.e1.t4.e1.t1.e3.t4.e1.t2.e2.t13.e2.t1.e1.t7.e1.t1.e1.t2.e1.t1.e1.t3.e1.t1.e1.t13.e1.t2.e1.t2.e1.t8.e1.t6.e1.t2.e1.t9.e2.t1.e1.t11.e1.t2.e1.t3.e1.t2.e1.t1.e1.t5.e3.t14.e1.t6.e1.t3.e2.t4.e2.t3.e2.t5.e1.t1.e1.t1.e1.t4.e1.t2.e1.t3.e1.t10.e1.t14.e1.t14.e2.t2.e2.t2.e1.t3.e1.t3.e1.t1.e2.t21.e1.t9.e1.t9.e1.t14.e1.t1.e2.t2.e1.t7.e2.t3.e1.t4.e2.t5.e1.t4.e1.t11.e1.t12.e1.t1.e1.t12.e1.t1.e1.t16.e1.t2.e1.t15.e1.t2.e1.t1.e1.t4.e2.t2.e1.t1.e1.t2.e2.t2.e1.t3.e1.t6.e1.t8.e1.t1.e1.t2.e1.t2.e1.t1.e1.t7.e1.t6.e2.t5.e2.t9.e1.t3.e1.t7.e1.t7.e4.t5.e1.t12.e1.t4.e1.t1.e1.t2.e1.t9.e2.t1.e1.t4.e1.t3.e1.t4.e1.t2.e1.t1.e1.t1.e1.t2.e1.t8.e1.t2.e1.t5.e1.t1.e2.t1.e1.t3.e1.t1.e1.t7.e2.t5.e1.t10.e1.t5.e1.t5.e1.t3.e1.t9.e1.t10.e2.t5.e1.t13.e1.t2.e1.t1.e2.t1.e2.t6.e3.t2.e2.t5.e1.t6.e2.t11.e1.t4.e1.t3.e1.t1.e1.t6.e2.t1.e1.t1.e1.t1.e1.t11.e1.t3.e2.t4.e2.t4.e1.t3.e2.t12.e1.t4.e1.t1.e1.t2.e1.t2.e1.t2.e1.t3.e2.t13.e1.t6.e1.t6.e1.t2.e1.t5.e1.t5.e1.t1.e1.t5.e1.t8.e1.t3.e1.t5.e1.t4.e2.t4.e1.t5.e1.t1.e2.t1.e2.t2.e1.t5.e2.t5.e3.t1.e1.t5.e1.t3.e1.t9.e2.t1.e1.t2.e1.t4.e1.t7.e1.t1.e1.t2.e1.t5.e1.t1.e1.t10.e3.t3.e2.t1.e1.t8.e1.t3.e1.t1.e1.t2.e1.t2.e1.t19.e1.t1.e3.t8.e1.t1.e1.t3.e1.t3.e1.t3.e3.t1.e2.t1.e2.t4.e1.t4.e1.t2.e1.t6.e1.t1.e1.t1.e1.t9.e1.t10.e1.t3.e2.t3.e2.t2.e1.t1.e1.t3.e2.t1.e1.t7.e2.t7.e1.t5.e1.t13.e1.t2.e1.t1.e1.t2.e1.t4.e2.t9.e1.t3.e1.t1.e1.t3.e1.t9.e1.t7.e1.t3.e1.t1.e1.t3.e3.t4.e1.t1.e1.t1.e1.t3.e1.t1.e2.t9.e1.t9.e1.t3.e1.t11.e1.t1.e1.t13.e1.t6.e1.t1.e1.t13.e2.t5.e1.t4.e1.t3.e2.t1.e1.t4.e1.t22.e1.t3.e1.t2.e1.t15.e1.t2.e1.t2.e1.t22.e1.t7.e1.t6.e1.t1.e1.t12.e1.t1.e1.t7.e1.t7.e1.t1.e1.t4.e1.t4.e2.t3.e1.t2.e1.t2.e1.t12.e1.t7.e1.t5.e2.t10.e1.t4.e1.t3.e1.t1.e2.t3.e1.t10.e1.t1.e1.t6.e1.t11.e1.t8.e1.t13.e2.t1.e1.t7.e1.t1.e1.t7.e1.t4.e1.t5.e2.t17.e1.t2.e3.t1.e1.t4.e1.t6.e2.t1.e2.t1.e1.t1.e1.t4.e1.t10.e1.t2.e2.t1.e1.t1.e1.t3.e2.t5.e1.t4.e1.t4.e3.t3.e1.t5.e1.t3.e1.t2.e1.t1.e1.t6.e1.t8.e1.t14.e1.t3.e1.t1.e1.t10.e1.t5.e2.t3.e1.t1.e2.t5.e1.t6.e1.t9.e1.t1.e3.t3.e1.t4.e1.t7.e1.t13.e1.t1.e1.t1.e1.t2.e2.t12.e1.t1.e2.t6.e1.t7.e1.t1.e1.t2.e1.t6.e1.t1.e1.t3.e2.t7.e1.t3.e2.t6.e1.t2.e1.t6.e1.t8.e1.t10.e2.t1.e1.t9.e2.t4.e1.t4.e1.t6.e1.t2.e2.t6.e1.t1.e1.t5.e1.t1.e1.t24.e1.t12.e1.t6.e2.t7.e1.t1.e1.t6.e1.t3.e1.t1.e1.t6.e1.t13.e2.t15.e2.t1.e1.t8.e1.t2.e4.t9.e3.t2.e1.t3.e1.t1.e2.t5.e1.t11.e1.t5.e4.t1.e1.t6.e2.t3.e3.t14.e1.t15.e1.t7.e1.t6.e1.t1.e1.t3.e1.t4.e1.t9.e1.t4.e1.t3.e1.t2.e1.t4.e1.t3.e1.t4.e1.t1.e1.t2.e1.t1.e2.t1.e1.t20.e1.t3.e1.t8.e1.t2.e2.t1.e1.t1.e1.t11.e1.t3.e1.t6.e1.t2.e1.t8.e1.t7.e1.t7.e1.t6.e1.t1.e1.t6.e3.t5.e1.t9.e1.t1.e1.t5.e1.t8.e1.t2.e1.t3.e1.t1.e1.t3.e1.t2.e2.t2.e1.t2.e1.t1.e1.t18.e2.t10.e1.t2.e1.t10.e1.t2.e1.t2.e1.t5.e1.t2.e2.t1.e1.t1.e1.t3.e1.t11.e1.t2.e1.t1.e1.t10.e1.t3.e2.t2.e2.t5.e1.t11.e2.t4.e1.t6.e1.t2.e1.t3.e1.t5.e1.t6.e1.t2.e1.t1.e1.t5.e1.t6.e1.t1.e1.t21.e1.t2.e2.t2.e1.t6.e1.t2.e1.t3.e1.t4.e1.t6.e1.t1.e1.t7.e1.t4.e1.t5.e1.t4.e1.t11.e1.t4.e1.t7.e1.t3.e1.t3.e1.t5.e1.t1.e1.t6.e1.t2.e1.t4.e2.t2.e2.t6.e1.t2.e2.t5.e1.t11.e1.t8.e2.t2.e1.t1.e1.t2.e2.t2.e1.t3.e1.t3.e3.t3.e1.t3.e2.t29.e1.t1.e1.t3.e2.t10.e1.t1.e1.t4.e1.t5.e1.t1.e1.t5.e2.t6.e1.t1.e1.t2.e1.t2.e1.t1.e1.t12.e1.t5.e1.t11.e1.t4.e1.t9.e2.t9.e1.t1.e2.t1.e1.t2.e1.t3.e3.t6.e1.t8.e2.t12.e1.t2.e2.t7.e1.t1.e3.t3.e1.t5.e1.t4.e1.t2.e1.t8.e1.t17.e1.t2.e3.t3.e3.t12.e1.t5.e1.t3.e2.t7.e1.t5.e1.t4.e1.t3.e2.t1.e1.t9.e1.t3.e2.t3.e1.t3.e1.t2.e1.t17.e1.t7.e1.t5.e1.t3.e1.t4.e2.t1.e1.t1.e1.t2.e1.t3.e1.t1.e1.t23.e1.t1.e1.t5.e1.t38.e2.t5.e2.t1.e1.t7.e1.t3.e2.t4.e1.t2.e1.t9.e1.t9.e1.t9.e2.t2.e1.t1.e1.t4.e1.t1.e1.t5.e1.t9.e1.t2.e1.t6.e1.t5.e1.t2.e2.t7.e1.t2.e1.t8.e1.t2.e1.t3.e1.t5.e1.t6.e1.t7.e2.t3.e1.t4.e1.t2.e1.t3.e1.t3.e2.t2.e1.t1.e1.t1.e1.t2.e1.t4.e1.t7.e2.t1.e1.t12.e1.t9.e1.t4.e1.t10.e1.t4.e1.t1.e1.t1.e2.t1.e1.t9.e1.t1.e2.t2.e1.t1.e1.t24.e1.t8.e2.t5.e3.t26.e1.t2.e1.t1.e1.t9.e1.t7.e2.t4.e1.t7.e1.t3.e1.t5.e1.t3.e1.t6.e1.t4.e2.t6.e2.t1.e1.t1.e1.t7.e1.t5.e2.t2.e1.t2.e1.t5.e1.t1.e1.t13.e1.t5.e2.t13.e1.t5.e1.t4.e1.t16.e1.t2.e1.t3.e1.t2.e2.t2.e1.t8.e1.t12.e1.t7.e1.t5.e1.t9.e1.t12.e1.t9.e3.t17.e1.t8.e2.t8.e1.t6.e1.t4.e1.t6.e1.t1.e1.t3.e1.t3.e1.t8.e1.t6.e1.t6.e1.t3.e1.t2.e1.t5.e1.t1.e1.t3.e1.t8.e1.t2.e1.t11.e1.t3.e1.t2.e1.t2.e1.t2.e1.t8.e1.t10.e1.t6.e1.t8.e2.t7.e1.t4.e1.t2.e1.t7.e2.t1.e1.t1.e1.t1.e1.t3.e2.t2.e1.t3.e1.t5.e1.t1.e1.t5.e1.t5.e2.t3.e1.t1.e2.t6.e2.t1.e1.t2.e1.t7.e1.t2.e1.t3.e1.t1.e1.t3.e1.t5.e1.t4.e1.t1.e1.t1.e1.t6.e1.t7.e2.t5.e1.t11.e1.t6.e1.t7.e2.t4.e1.t2.e1.t3.e1.t7.e2.t1.e1.t11.e1.t11.e1.t5.e1.t10.e1.t2.e1.t15.e1.t2.e2.t15.e1.t8.e1.t18.e1.t4.e1.t1.e1.t6.e1.t2.e2.t2.e1.t2.e2.t17.e2.t2.e1.t9.e1.t2.e2.t4.e1.t10.e1.t2.e1.t2.e3.t1.e2.t2.e1.t14.e1.t9.e1.t5.e1.t2.e1.t8.e1.t1.e1.t2.e2.t6.e1.t9.e2.t2.e1.t1.e1.t8.e1.t2.e1.t8.e1.t5.e1.t12.e3.t2.e1.t4.e1.t5.e1.t4.e1.t3.e2.t4.e1.t3.e1.t7.e1.t3.e2.t2.e1.t7.e1.t2.e1.t8.e2.t4.e1.t10.e1.t11.e1.t6.e4.t1.e1.t5.e1.t5.e3.t6.e1.t3.e2.t2.e1.t1.e1.t2.e1.t1.e1.t17.e1.t1.e2.t3.e2.t13.e1.t2.e1.t1.e2.t1.e1.t1.e1.t10.e2.t9.e1.t3.e1.t5.e1.t4.e1.t2.e1.t4.e1.t3.e2.t9.e1.t3.e1.t1.e1.t11.e1.t3.e3.t1.e1.t14.e2.t4.e1.t7.e1.t1.e1.t2.e1.t1.e1.t1.e1.t10.e1.t1.e1.t1.e1.t15.e1.t3.e1.t2.e3.t2.e1.t1.e1.t1.e1.t11.e1.t7.e1.t4.e1.t10.e1.t7.e1.t4.e1.t1.e2.t1.e1.t7.e1.t8.e3.t2.e1.t6.e1.t4.e1.t4.e1.t9.e1.t4.e1.t3.e1.t5.e1.t5.e1.t4.e1.t5.e2.t5.e1.t1.e1.t1.e2.t3.e1.t2.e1.t7.e1.t2.e1.t1.e1.t13.e1.t10.e2.t1.e1.t1.e1.t4.e1.t5.e1.t2.e1.t5.e1.t5.e1.t3.e1.t3.e1.t3.e1.t6.e1.t2.e1.t6.e1.t3.e2.t2.e1.t7.e2.t4.e1.t1.e1.t1.e1.t3.e1.t1.e1.t3.e1.t7.e1.t2.e2.t6.e1.t5.e1.t3.e3.t1.e1.t3.e1.t2.e1.t2.e1.t3.e1.t4.e1.t2.e1.t10.e1.t1.e1.t5.e1.t5.e1.t1.e1.t2.e1.t4.e1.t14.e1.t2.e1.t6.e1.t3.e1.t2.e1.t1.e2.t5.e1.t1.e1.t6.e1.t6.e1.t7.e1.t7.e1.t10.e2.t5.e2.t12.e1.t3.e2.t6.e1.t3.e1.t6.e1.t3.e1.t5.e2.t6.e1.t6.e2.t11.e1.t1.e1.t2.e2.t3.e3.t2.e1.t4.e2.t2.e1.t6.e2.t5.e1.t13.e1.t9.e1.t7.e1.t25.e1.t5.e1.t5.e1.t1.e1.t2.e1.t10.e1.t5.e1.t4.e1.t1.e1.t9.e1.t5.e1.t7.e2.t8.e1.t1.e2.t9.e1.t2.e2.t2.e1.t20.e1.t1.e1.t2.e2.t2.e1.t8.e1.t3.e2.t3.e2.t3.e1.t3.e2.t1.e1.t9.e1.t3.e1.t6.e1.t2.e1.t2.e1.t9.e3.t1.e1.t1.e1.t9.e1.t12.e1.t3.e1.t6.e1.t4.e1.t13.e1.t4.e1.t4.e1.t1.e1.t3.e1.t9.e1.t11.e1.t10.e1.t1.e2.t12.e1.t1.e1.t6.e2.t1.e2.t5.e1.t5.e1.t1.e1.t1.e1.t4.e1.t4.e1.t13.e3.t12.e1.t5.e1.t7.e1.t2.e1.t8.e1.t6.e1.t4.e1.t7.e1.t4.e1.t6.e1.t7.e1.t4.e1.t1.e1.t23.e1.t3.e1.t2.e1.t9.e1.t8.e1.t1.e1.t5.e2.t1.e1.t8.e1.t11.e1.t10.e1.t5.e1.t5.e1.t7.e1.t12.e2.t15.e1.t1.e1.t2.e2.t1.e1.t6.e1.t4.e1.t1.e1.t3.e1.t11.e1.t1.e1.t6.e1.t2.e1.t1.e1.t3.e2.t3.e1.t2.e1.t2.e1.t8.e1.t4.e1.t9.e1.t3.e2.t3.e3.t4.e1.t4.e1.t16.e1.t2.e2.t2.e1.t3.e2.t2.e1.t7.e2.t1.e2.t3.e1.t2.e1.t2.e1.t2.e1.t6.e1.t4.e1.t4.e1.t1.e1.t8.e1.t6.e2.t1.e1.t1.e1.t1.e1.t1.e1.t1.e1.t1.e1.t2.e1.t4.e1.t4.e1.t4.e1.t10.e1.t3.e1.t6.e1.t5.e1.t2.e1.t4.e1.t1.e1.t8.e1.t7.e3.t12.e1.t5.e1.t4.e1.t1.e1.t1.e1.t5.e1.t2.e1.t1.e2.t3.e1.t2.e1.t3.e1.t3.e1.t3.e1.t14.e2.t1.e2.t2.e1.t2.e1.t4.e1.t6.e1.t6.e2.t5.e1.t15.e1.t7.e1.t9.e1.t5.e1.t7.e1.t13.e1.t11.e3.t2.e3.t1.e1.t4.e1.t2.e1.t2.e1.t4.e1.t3.e1.t2.e1.t1.e1.t4.e2.t6.e1.t5.e2.t8.e1.t2.e1.t2.e4.t2.e2.t9.e1.t35.e1.t3.e1.t1.e3.t8.e1.t3.e3.t6.e2.t2.e1.t1.e1.t2.e1.t5.e1.t2.e1.t2.e1.t7.e1.t8.e1.t1.e1.t1.e1.t12.e1.t14.e1.t1.e1.t1.e1.t2.e1.t4.e1.t1.e1.t4.e1.t4.e1.t3.e1.t1.e1.t2.e1.t3.e1.t1.e1.t1.e2.t1.e1.t4.e2.t1.e1.t2.e1.t12.e2.t2.e1.t4.e1.t3.e1.t1.e2.t3.e1.t2.e2.t2.e1.t8.e1.t13.e1.t4.e1.t14.e1.t4.e1.t6.e1.t4.e2.t13.e1.t14.e1.t15.e1.t1.e1.t7.e1.t7.e1.t1.e1.t1.e1.t1.e1.t4.e1.t3.e1.t2.e1.t5.e1.t4.e1.t1.e1.t1.e1.t3.e1.t1.e1.t2.e1.t5.e1.t5.e1.t5.e1.t8.e1.t3.e2.t7.e1.t23.e2.t2.e1.t1.e1.t2.e1.t2.e2.t11.e1.t10.e1.t3.e1.t8.e1.t4.e1.t3.e2.t4.e3.t1.e1.t5.e1.t1.e1.t7.e1.t2.e1.t3.e1.t6.e1.t3.e1.t3.e1.t23.e2.t2.e1.t7.e1.t1.e2.t1.e1.t10.e1.t2.e1.t5.e2.t5.e2.t2.e1.t2.e2.t7.e1.t1.e1.t1.e2.t3.e1.t4.e1.t1.e1.t2.e1.t3.e1.t10.e2.t1.e1.t2.e1.t5.e1.t6.e1.t6.e1.t4.e1.t6.e1.t8.e1.t7.e2.t3.e1.t7.e1.t14.e1.t4.e3.t1.e1.t12.e1.t7.e1.t13.e1.t1.e1.t3.e1.t6.e1.t2.e1.t1.e1.t16.e1.t1.e1.t19.e1.t2.e1.t4.e1.t6.e1.t11.e1.t1.e1.t1.e2.t1.e1.t8.e1.t11.e1.t4.e1.t8.e2.t9.e1.t2.e1.t8.e1.t8.e1.t7.e1.t2.e1.t2.e1.t3.e1.t4.e1.t3.e1.t3.e1.t13.e1.t1.e1.t2.e1.t1.e1.t9.e1.t7.e1.t10.e1.t8.e2.t5.e1.t4.e1.t10.e1.t1.e1.t4.e1.t2.e1.t5.e1.t3.e1.t1.e1.t6.e1.t4.e1.t8.e1.t9.e1.t10.e1.t9.e1.t7.e3.t7.e3.t1.e1.t8.e2.t4.e1.t3.e1.t13.e1.t1.e1.t2.e1.t3.e2.t2.e1.t2.e1.t2.e1.t1.e1.t5.e1.t3.e1.t6.e1.t3.e2.t7.e1.t1.e1.t4.e1.t1.e1.t2.e1.t1.e1.t2.e1.t5.e1.t1.e1.t5.e1.t11.e1.t3.e2.t7.e1.t1.e1.t2.e4.t12.e1.t5.e1.t10.e1.t5.e1.t11.e1.t6.e2.t2.e1.t10.e2.t10.e1.t1.e1.t8.e1.t3.e1.t5.e1.t7.e1.t3.e1.t2.e1.t2.e1.t5.e1.t5.e1.t9.e1.t3.e1.t1.e1.t1.e1.t5.e1.t5.e1.t1.e1.t4.e1.t1.e1.t6.e1.t4.e1.t2.e1.t5.e2.t1.e1.t1.e1.t3.e1.t1.e1.t1.e2.t1.e2.t4.e1.t3.e1.t3.e2.t2.e1.t2.e1.t6.e1.t5.e1.t1.e2.t3.e1.t2.e2.t11.e1.t2.e1.t17.e2.t2.e1.t4.e1.t2.e2.t1.e1.t1.e1.t9.e1.t10.e1.t5.e1.t3.e1.t6.e1.t4.e1.t1.e1.t1.e1.t5.e1.t2.e3.t2.e1.t9.e5.t4.e1.t3.e1.t6.e1.t5.e2.t9.e1.t1.e1.t5.e2.t6.e1.t6.e1.t7.e1.t8.e1.t13.e1.t3.e1.t1.e3.t2.e2.t3.e2.t4.e1.t8.e1.t2.e1.t3.e1.t6.e2.t4.e2.t5.e1.t6.e1.t8.e2.t3.e3.t1.e1.t15.e1.t4.e1.t7.e1.t3.e1.t6.e2.t11.e1.t7.e1.t1.e1.t10.e1.t1.e1.t3.e1.t5.e1.t2.e1.t2.e1.t2.e1.t2.e1.t3.e1.t5.e2.t11.e1.t9.e1.t6.e1.t5.e1.t7.e1.t2.e1.t3.e1.t3.e1.t12.e1.t2.e1.t1.e1.t1.e2.t2.e1.t5.e1.t4.e1.t2.e1.t9.e1.t2.e1.t2.e1.t4.e1.t4.e1.t5.e1.t8.e1.t2.e1.t2.e1.t2.e1.t4.e2.t5.e1.t8.e1.t1.e1.t3.e1.t1.e1.t3.e1.t1.e1.t3.e1.t11.e1.t4.e1.t21.e2.t2.e3.t2.e1.t2.e1.t6.e2.t8.e1.t4.e1.t7.e2.t13.e1.t3.e1.t5.e1.t12.e1.t6.e3.t5.e1.t5.e2.t13.e1.t1.e1.t6.e1.t6.e1.t3.e2.t1.e2.t4.e3.t3.e1.t2.e1.t2.e1.t7.e1.t3.e1.t5.e1.t6.e1.t14.e1.t5.e1.t6.e1.t6.e1.t1.e1.t7.e1.t2.e3.t6.e1.t13.e2.t6.e1.t2.e1.t12.e1.t3.e1.t1.e1.t11.e1.t3.e2.t3.e1.t1.e1.t2.e1.t17.e1.t5.e1.t9.e1.t7.e1.t13.e4.t12.e1.t8.e2.t2.e1.t1.e1.t10.e1.t2.e1.t4.e2.t3.e1.t7.e1","p":"xxx000xxx0xxxxxx0xxxxxxxxxxxxxxxxxxxxxxx0xxxxxxxxxxxxx00xxxxxxxx0x0xxxxxxx0xx0xxxxxxxxxxxxxxxx0xxx1xxxxxxxxxxxxxxx0x00x0xxxxx001xxxxx1xxx1xxxxx0xx0xxxxxxx0xxxxx00xx0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1xxxxxxx11xxxxxx1x1xxx1xxxxxxxxxxxxxxxxxxxxxx11xxxxx1xxxxxxxxx11xx1xxxxxxxxxx1x1xxxxxx1x1xxx11xxxxxxxxxxxxxx1x1xxxxxxxxx1xxx1xxxxxxxxxxx1xx1xxxxxxxxx1xxxxxxxxx1xxx1xxxxxxxxxxxxxxx11xxxxxxxxxxxxxxxx1x111xxxxxxxx1111x11xxx11x111xxxx1xxxxxxx1xx1xxxxxxxxxxxx1xx1xxxxxxxxxxxxx1xxxxxxxx1x1x1x1xxxxxxxxxxxxx1xxxxxx11xxxx1xx1xx11x1xx1xx1xxx1xx1xxxxxxx11x1xx1xxxx1x1xx1xxxxxx1xxxxxxxxxxxx111x1xxxx11xx1x1xxxxxxxxxxxxxx1xxxxxxxxxx1xxxxxxxxxxx1xxxxxxxx1xx1xxx1x1xxxxxxx1xxxxxxxxx1xxxxxxxxx1xxxx1xxxxxxxxx1x1x1xxx1xxxxx11xxxxxx1xxxxxxxx1xxx11xxxx1xxx1xxxx1xxxxx1xxxxxxxxxx1xxxxxxxx1xxxxxx1xxxxxx111xx11x11xxxxx1x1x11111xxxxxx1xxxxxxxxxxxxxxxxxxxxxx1xxxxxxxxxx1xxxx10x1xxxx0xx1x1xxx10x10xxxxxx0xx000xxx0xxxxxxxxxxxxxxxx000xxxxxx0xx00xxxxx0xxxxxx0xxx0x0xxxx0x0xxxxxxxxxxxxxxxxx0xxxx0xxxxxxxxxxxxxxx00xxxxxxxxxxxxxxxxx0xxxxxx0xxxxxxx0xxxxx0xxx0xxxxxxxxxxx0xxxx0x0xxxxxxxxxx0xxx0xxxx00xx0xx0xxx0xxxxxxxx0xxxxxxx0xxxx0x0xxxxxxxxxxxxxxxxxxxxx0xxxxxxxxxxxxx0xxxxxxxxxx00xx0xxx0xx0xxxxxxxxxx0xxx0xxxxxx0xx0x0xxxxx0x00xxxxxxxxx000xxxxxxxxxx00x0xxxxxxxxxxxxxxxxxxx0xx00xxxxx0xxxx0xxxxx0xxxxxxxxxxxxxx0xxxx0xx0xx0x0xxxxxxx0xxxxxx0xxxxxxxxxxx0xx0xxxxxx0xxxxxxxxxx1x1xxxxxxxxxxxx1x1x1xxxxx1xxxx1xx1xxxxxxx1xxxxxxxxx1xxxxx1xxxx1xxx1x1xx1xxxxxxxx11x1xxxxxxxxx1xxxxxxxxxxxx1xxxx11xxxx1xx1x111xxxxxxx1xxxx1xx11xxxxxx1xx1xxx101x1xxxxxxxxxxxx1xxxxxxxxxxx11x1xxx1xxxxxxx01xx1xxxxxxx1xxxxxx0xxxxxxxxxx1xx1x1xxxxx1x0xxxxx1xxx1x11x1x1x1xxxxxxxxxxxxxxxx1x1x1xxxxx01xxxxxxxxxxxxxxx0xxx0xx00xxx0x0x0xxxxxxxxxxxx0xxxxxxxxx00xxxxxxxxx0xxx0xx00xxxx00xxxx0xxx0xxxxxxx0xxxxxxxxxxxx0xxxxxx0xxxxx0x000xxx00xxxxxxxx0xxxxxxxx0xxx0xxxxxx0xxxxxxxxx00xxxxxx00x0x0xx0x0xxxxxxxxxxxxx0xxxx0x00xxxxx0xx0xxxxxx0x0xxx1x0xxxxxxxxxxxxxxx00xxx0x0xxxxxxxxxxxx1xxx00xx0x1xxx0xxxxxxxxxxxxxx0xx0xxx00x00x0xx0xxxxxx0xxxx0xxxxxxxx0xxx0xxxx0x00xx0xxxxxxxxxxxxxxxx0xx00xxxx0xxxxxx0xxxxxxxxxxxxxxxx0xxxxxxxxxxxxx00x00x00xx0xxxxxxx0xxx0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0x0x0xxxxxxxxxxxxxxxx1x0xxx0x01x0xxx000xxx0xxxxx00x0xxxxxxxxxxxxxx0xxxxxxxxxxxxx1x1xxx1xxxxx1xxxx1xxx11xxxxx1xx1xxxxx11xxxxxxx1x1xxx1xxxx1xx1x11xxxxxxxx1xx1x11xxxx1xxx1xxxxxxxxx1xx1xx11xxxxx11xxxx11xxxxx11xxxxx1x1x11x1xx1xxxxx1xxxxx1xxxxxxxxxxxxxx1xx1x1xxxxxxxxx0x1xxxx1xxxxxxxxxxxxxx1xxxxxxxxxxxx1xxxx1xxx1x111xxxxx1xx1xxxxxx1xxx1xxxxxxxxxxxxxxxx1xxx1xxxxxxxxxxxxxxxxxxx1xxx1xxxxx1x1xx11x1xx11xx1xx0x11x1x1xxxxxx0xxxxxxxxxxxxxxx1xxxxxxx1xx11xx11x1xxx1xxxxxxxxxxxxx1xxxx1xxx11xxxx1x1xx1xx0xxxxxxxxxxx0xx101x1xx1xxxxx11xxxxxx0x11x00xxxxxxxxxx0xx0xxxxxxxx0xx00xxxxxxxxxxxxxxxxxxxxxxxx0xxxx0x0x0x0x0xxxxxxxxxx0xxxxxxxx0xx0xx0xxxxxxxx0xxxx0xxx00xx0x0x0xx00x0xxx0xxxxx0xxxx0x00xxxxxxxxx0xxxxx0xxxx0xxxx0xxxx0x0xxx0xxxxxxxxxxxxxx0xx00xxxxxxx0xxxxxxxxxxxx0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0xxxxxxxxxxxxxxxx11xxxx1xxx0xxx1xxxxxxx0xx0xxxxxxxxx0xxxxxxxxxx0xx0xxxxxxxx0x0xxxx0xxxxxxxxxxxxxxx0xxxxxxxxxx000x0xxxxxxxx0x0xxxxxxxxxxxx0xxxxxxxxxxxx0x00x00xxxxxx0xxx0xxxxxxxxxxx1xxxxx000xxxxxxxxxxxxx0xxxxx0xxxxx0x0x00xx0xxxxx00x0xxxxxxxxxxxxxx00xxx0xxxx0xxxx000x0xx000xxxxx0xx0xxxxxxxxxx0xxxxxxx0xxx0xx0x0xxxxxxxx00xxxxxxxxxxxxxxxxxx0xxx0x0x0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0x0xxxxxxx0xxxxxxx0xxxxx0xx0xxx00xx00xxxxx0xxx0xx0x0xxxx0xxx000x00xxxxx0x0xxxxxxx0xxxxxxx11xxxxxx1x1xxxxxxxxxxxx1xxxx1x1xxxxxxxxxxxxxxxx1x11xxx11xx1x11xx1x11xxxxx1xxx11x11x11x11xxx11xxx1xxxxxxxx1xxxxxxxxxxxxx1xxx1xxxxxxxxxxxxxx1xx1x1xxxx1x1xxxxx1xx1xxxxxxxx1xxx1x1xxxx1x1xxxxxxx11xxxx1xx1xx0xx1xxxxxxxxxxxxxxxxx1xx1x0xxxxxx1xxxxxxxxx1xx0x1xxxxxxxxx111xxxxxxxxxxxxx1xx1xxx00xx111xxxx1x11xxx1x1x11xxxxx1x1xxx1xxxxxxxxxxxxx1x1xx1xxx1xxxxx11xxxxxx1xxxxxxxxxxxxxxxxx1xxxxxxx1xxxxxxx11xxxxx1xxxx1xxxxxxxxxx0xxxx11xxxxxxxxxxx1x11xxxxxxxx11xx1x1xxxxx1xxxxxxxx1xxxxxx1xxxx1xxxxxx1xxxx1xxxxx1xxx1xxxxx1xx1xxxxxxxx1xxxxx1xxx1x11x1x1xx1x1xxx1xxxxxx1x1xxxxx11xxxxxx1xxxx1xxxxxxxxxxxxxxxxx1xxxx1xxx11xx1xx1xxx1xxxxxxxx1xxx1xxx1xxx11xxxxx1x1111xxxxxxxxxxxx1xx1x1xxxxxxxxxxxx1x1xxx1xxxxxxx1x1x11xxxxxxxxxxx1xxxxxxxxx1xxxxxxxxxxxxxxxxxxx1xxxx0xxxxxx1xxx11xx1xxxx1x1xxxxxx11xxxxxxx1xxxxxx1xxx11x1xx11xx11x111x111xxxxxxx1x1xxxxxxxxxxxxxxxxxxxxxxxxxxxxx11xxxx1xxxxxxxxxxx1xxxxxxxxx10xxxx1xx1xxx1xxxxxxx10xx1xxxxxxxxx1x1xxxxxxxxxxxx0xxxxxxxxxxxxx11xxx1xxxx0xx111xx1xx1xxxxxxxx1x1xxxxx1xxxxxxxx1x1xxxxxx1xxxxxxxxxxxxxxxxxxxxxxx0xxxxxxx0xxx0x0xxxx0x0xxxxxxxx0xx0xxxxxxxxx00xxxxxxxxxxxx0xxxxxxxxxx0xx00xxxxxxxx000xxxx00xxxx00x0x0xxx0xxx0x000x0xxxxxxxxxxxxxxxx0xxxxxxxx00xxxxxxx0xx00xxxxxxx000x1xxx00xxx0x0xx0xxxx0xxxx00xx0x00xxxxxx0xxxxxxxxxxxxxxx00xxxxxxxxx0xxxxx0xx0xx0xxxxxxx0xxxx0x0xxxxxx111xxx0x0x00xxx0xxxxxxxxx0xxxx0xxxxxxx1x0x00xxxx0x0xx000xxxxxxxx0xxxx0xxxxxxxxxxxxxxxxx1xxxxx0xxxxxxxxxxx0xxxxx00xx0xxxxxxxxxxxx0xxxxxxx0xxxxxxx0x0xxx0xxxxxxxxxxxxxxxxxxxxxxx0x00xxxx0xxx0xxxxxx0xxxxx0xxxxxxxxxxxx0xxxxx0xx0xxxx0xxxxxxxx00xxxxxx0xxx0xxxxxxxxxxxxxxxxxxxxxxxxxxxxx0xxxxx0xxxxxxxxx00xxxx0xxxx10xxxxxxxxxxxxxxxx0xxxxxx1xx0xx0xxx000xxxxxxxxxx0x0xxx0xx0xxxxxxxxxxxx0xxxxxxxxxxxx000x1xxxx0xxxx0xxxxx00x0xx0x0xx0xxxx0xxxxxxxxxxxxxxxx0xx0x0x0x0xxxxxxxxxxxx0xxx0xxxx0xxx00xxxxxxxx0xxxxxxxxx0xxxxxxxxxxx0xx0xxxxxxxxxxxxx00xxx0x0xxxxxxxx0xx0x0xxxxx0x0xxxx00xx00xxx0xxxxxx0xxxx000x000xx00xxxx00x0xxxxxxxx0xxxx01xxxxxxxxx1x1xx1xxxxxxxxxx1xxxxxx11xx1x1xxxxxxx1xxxxxxxxxxxxxxxxxx1x11xxxxxxx1x1xxxxxxxxxxxx1x1xxx1xx1xxxxxxxxxxxxxxx1xxxxxxxx1xx1xxxxxxxxxxxxxxx1xxxxxxxxxxxxxxxxxxx11xxxxxxx1x1xxxxxxxxxxxx1xx1xxxxx1xxxx1x11xxx1xxxxxxx1xxxxx1x1xx1xxxxx1xxxxxxxx0x1x1xxxxx1xxxx1x101xxxx1xx11xxxxxxxxxxxxx11x1xxxxxxx1x1xx0x1xxx1x1xxxxxxxxxxxxx1xx0xx1xxxxxxxx0xxxxxx0xx1xxxxxxxxx01x1xxxxxxxxxxx1xx0xxx0xx1x0xxxxx101xxxxxxxxxxxxxx1xxxxxx1xxx11xxxx11xxx11xxxxx1x1x1xxxx1xx1xxx1xxxxxxxxxx0xxxxxxxxxxxxxx1xxxxxxxxxxxxxx11xx11xx1xxx1xxx1x11xxxxxxxxxxxxxxxxxxxxx1xxxxxxxxx0xxxxxxxxx1xxxxxxxxxxxxxx1x11xx0xxxxxxx01xxx1xxxx11xxxxx1xxxx1xxxxxxxxxxx1xxxxxxxxxxxx1x1xxxxxxxxxxxx1x1xxxxxxxxxxxxxxxx1xx1xxxxxxxxxxxxxxx1xx0x0xxxx00xx0x0xx00xx0xxx0xxxxxx0xxxxxxxx0x0xx0xx0x0xxxxxxx0xxxxxx00xxxxx00xxxxxxxxx0xxx0xxxxxxx0xxxxxxx0000xxxxx0xxxxxxxxxxxx0xxxx0x0xx0xxxxxxxxx00x0xxxx0xxx0xxxx0xx0x0x0xx0xxxxxxxx0xx0xxxxx0x00x0xxx0x0xxxxxxx00xxxxx0xxxxxxxxxx0xxxxx0xxxxx0xxx0xxxxxxxxx0xxxxxxxxxx00xxxxx0xxxxxxxxxxxxx0xx0x00x10xxxxxx000xx00xxxxx0xxxxxx00xxxxxxxxxxx0xxxx0xxx0x0xxxxxx00x0x0x0xxxxxxxxxxx0xxx00xxxx00xxxx0xxx00xxxxxxxxxxxx0xxxx1x0xx0xx0xx0xxx00xxxxxxxxxxxxx0xxxxxx0xxxxxx1xx1xxxxx0xxxxx0x0xxxxx0xxxxxxxx0xxx0xxxxx0xxxx00xxxx0xxxxx0x00x10xx0xxxxx00xxxxx000x0xxxxx0xxx0xxxxxxxxx00x0xx0xxxx0xxxxxxx0x0xx0xxxxx0x0xxxxxxxxxx000xxx00x0xxxxxxxx1xxx0x0xx0xx0xxxxxxxxxxxxxxxxxxx1x010xxxxxxxx0x1xxx0xxx0xxx111x11x11xxxx0xxxx0xx0xxxxxx0x0x0xxxxxxxxx1xxxxxxxxxx1xxx11xxx11xx1x1xxx11x1xxxxxxx11xxxxxxx1xxxxx1xxxxxxxxxxxxx1xx1x1xx1xxxx11xxxxxxxxx1xxx1x1xxx1xxxxxxxxx1xxxxxxx1xxx1x1xxx111xxxx1x1x1xxx1x11xxxxxxxxx1xxxxxxxxx1xxx1xxxxxxxxxxx1x1xxxxxxxxxxxxx1xxxxxx1x1xxxxxxxxxxxxx11xxxxx1xxxx1xxx11x1xxxx1xxxxxxxxxxxxxxxxxxxxxx1xxx1xx1xxxxxxxxxxxxxxx1xx1xx1xxxxxxxxxxxxxxxxxxxxxx1xxxxxxx1xxxxxx1x1xxxxxxxxxxxx1x1xxxxxxx1xxxxxxx0x0xxxx1xxxx11xxx1xx1xx1xxxxxxxxxxxx1xxxxxxx1xxxxx11xxxxxxxxxx1xxxx1xxx1x11xxx1xxxxxxxxxx1x1xxxxxx1xxxxxxxxxxx1xxxxxxxx1xxxxxxxxxxxxx11x1xxxxxxx1x1xxxxxxx1xxxx1xxxxx11xxxxxxxxxxxxxxxxx1xx111x1xxxx1xxxxxx11x11x1x1xxxx1xxxxxxxxxx1xx11x1x1xxx10xxxxx0xxxx0xxxx111xxx1xxxxx0xxx1xx0x0xxxxxx0xxxxxxxx1xxxxxxxxxxxxxx1xxx1x0xxxxxxxxxx0xxxxx11xxx0x01xxxxx1xxxxxx1xxxxxxxxx1x111xxx0xxxx1xxxxxxx0xxxxxxxxxxxxx1x1x1xx11xxxxxxxxxxxx1x11xxxxxx1xxxxxxx1x0xx1xxxxxx1x1xxx11xxxxxxx1xxx00xxxxxx0xx1xxxxxx1xxxxxxxx0xxxxxxxxxx11x1xxxxxxxxx11xxxx1xxxx0xxxxxx1xx11xxxxxx1x1xxxxx1x1xxxxxxxxxxxxxxxxxxxxxxxx1xxxxxxxxxxxx1xxxxxx01xxxxxxx1x1xxxxxx1xxx1x1xxxxxx1xxxxxxxxxxxxx11xxxxxxxxxxxxxxx11x1xxxxxxxx1xx1111xxxxxxxxx111xx1xxx1x11xxxxx1xxxxxxxxxxx1xxxxx1100x0xxxxxx10xxx111xxxxxxxxxxxxxx1xxxxxxxxxxxxxxx1xxxxxxx1xxxxxx1x1xxx1xxxx1xxxxxxxxx1xxxx1xxx1xx1xxxx1xxx1xxxx1x1xx1x11x1xxxxxxxxxxxxxxxxxxxx1xxx1xxxxxxxx1xx01x1x1xxxxxxxxxxx0xxx1xxxxxx1xx1xxxxxxxx0xxxxxxx1xxxxxxx0xxxxxx1x1xxxxxx111xxxxx1xxxxxxxxx1x0xxxxx0xxxxxxxx0xx1xxx1x1xxx0xx11xx0xx1x1xxxxxxxxxxxxxxxxxx11xxxxxxxxxx0xx1xxxxxxxxxx0xx1xx1xxxxx1xx11x1x1xxx1xxxxxxxxxxx1xx1x1xxxxxxxxxx1xxx11xx11xxxxx1xxxxxxxxxxx11xxxx1xxxxxx1xx1xxx1xxxxx1xxxxxx1xx1x1xxxxx1xxxxxx1x1xxxxxxxxxxxxxxxxxxxxx1xx11xx1xxxxxx1xx1xxx1xxxx1xxxxxx0x1xxxxxxx1xxxx1xxxxx1xxxx1xxxxxxxxxxx0xxxx1xxxxxxx1xxx1xxx1xxxxx1x1xxxxxx1xx1xxxx00xx11xxxxxx1xx10xxxxx1xxxxxxxxxxx1xxxxxxxx00xx0x0xx10xx1xxx1xxx110xxx1xxx01xxxxxxxxxxxxxxxxxxxxxxxxxxxxx1x1xxx11xxxxxxxxxx0x1xxxx0xxxxx1x1xxxxx11xxxxxx1x1xx1xx1x0xxxxxxxxxxxx1xxxxx1xxxxxxxxxxx1xxxx1xxxxxxxxx11xxxxxxxxx1x11x1xx1xxx111xxxxxx1xxxxxxxx11xxxxxxxxxxxx1xx11xxxxxxx1x111xxx0xxxxx1xxxx1xx1xxxxxxxx0xxxxxxxxxxxxxxxxx1xx110xxx111xxxxxxxxxxxx1xxxxx0xxx01xxxxxxx1xxxxx1xxxx1xxx11x1xxxxxxxxx1xxx11xxx1xxx1xx1xxxxxxxxxxxxxxxxx0xxxxxxx0xxxxx1xxx1xxxx00x0x1xx1xxx0x1xxxxxxxxxxxxxxxxxxxxxxx1x1xxxxx1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx11xxxxx11x1xxxxxxx1xxx11xxxx1xx1xxxxxxxxx1xxxxxxxxx1xxxxxxxxx11xx1x1xxxx1x1xxxxx1xxxxxxxxx1xx1xxxxxx1xxxxx0xx10xxxxxxx1xx1xxxxxxxx1xx1xxx1xxxxx1xxxxxx0xxxxxxx01xxx1xxxx0xx1xxx0xxx00xx0x0x0xx0xxxx0xxxxxxx00x0xxxxxxxxxxxx0xxxxxxxxx0xxxx0xxxxxxxxxx0xxxx0x0x00x0xxxxxxxxx0x00xx0x0xxxxxxxxxxxxxxxxxxxxxxxx0xxxxxxxx00xxxxx000xxxxxxxxxxxxxxxxxxxxxxxxxx0xx0x0xxxxxxxxx0xxxxxxx00xxxx1xxxxxxx0xxx0xxxxx0xxx0xxxxxx1xxxx00xxxxxx00x0x0xxxxxxx0xxxxx00xx0xx0xxxxx0x0xxxxxxxxxxxxx1xxxxx00xxxxxxxxxxxxx0xxxxx0xxxx1xxxxxxxxxxxxxxxx0xx0xxx1xx00xx1xxxxxxxx0xxxxxxxxxxxx0xxxxxxx0xxxxx0xxxxxxxxx0xxxxxxxxxxxx0xxxxxxxxx000xxxxxxxxxxxxxxxxx0xxxxxxxx00xxxxxxxx0xxxxxx0xxxx0xxxxxx0x0xxx0xxx0xxxxxxxx0xxxxxx0xxxxxx0xxx0xx0xxxxx0x1xxx0xxxxxxxx0xx0xxxxxxxxxxx0xxx0xx0xx0xx0xxxxxxxx0xxxxxxxxxx0xxxxxx0xxxxxxxx00xxxxxxx0xxxx0xx0xxxxxxx00x0x0x0xxx00xx0xxx0xxxxx0x0xxxxx0xxxxx00xxx0x00xxxxxx00x0xx0xxxxxxx0xx0xxx1x0xxx0xxxxx0xxxx0x0x0xxxxxx0xxxxxxx00xxxxx0xxxxxxxxxxx0xxxxxx0xxxxxxx00xxxx0xx0xxx0xxxxxxx00x0xxxxxxxxxxx0xxxxxxxxxxx0xxxxx0xxxxxxxxxx0xx0xxxxxxxxxxxxxxx0xx00xxxxxxxxxxxxxxx0xxxxxxxx0xxxxxxxxxxxxxxxxxx0xxxx0x0xxxxxx0xx00xx0xx00xxxxxxxxxxxxxxxxx00xx0xxxxxxxxx0xx00xxxx0xxxxxxxxxx1xx0xx000x00xx1xxxxxxxxxxxxxx0xxxxxxxxx0xxxxx0xx0xxxxxxxx0x0xx10xxxxxx0xxxxxxxxx11xx0x0xxxxxxxx0xx0xxxxxxxx0xxxxx0xxxxxxxxxxxx110xx0xxxx0xxxxx1xxxx0xxx11xxxx1xxx0xxxxxxx1xxx00xx1xxxxxxx0xx0xxxxxxxx00xxxx1xxxxxxxxxx0xxxxxxxxxxx0xxxxxx0000x0xxxxx0xxxxx000xxxxxx0xxx00xx0x0xx0x0xxxxxxxxxxxxxxxxx0x00xxx00xxxxxxxxxxxxx0xx0x00x0x0xxxxxxxxxx00xxxxxxxxx0xxx0xxxxx0xxxx0xx0xxxx0xxx00xxxxxxxxx0xxx0x0xxxxxxxxxxx0xxx000x0xxxxxxxxxxxxxx00xxxx0xxxxxxx0x0xx0x1x0xxxxxxxxxx0x0x0xxxxxxxxxxxxxxx0xxx0xx000xx0x0x0xxxxxxxxxxx0xxxxxxx0xxxx0xxxxxxxxxx0xxxxxxx0xxxx0x00x0xxxxxxx0xxxxxxxx000xx0xxxxxx0xxxx0xxxx0xxxxxxxxx0xxxx0xxx0xxxxx0xxxxx0xxxx0xxxxx00xxxxx0x0x00xxx0xx0xxxxxxx0xx0x0xxxxxxxxxxxxx0xxxxxxxxxx00x0x0xxxx0xxxxx0xx0xxxxx0xxxxx0xxx0xxx0xxx0xxxxxx0xx0xxxxxx0xxx00xx0xxxxxxx00xxxx0x0x0xxx0x0xxx0xxxxxxx0xx00xxxxxx0xxxxx0xxx000x0xxx0xx0xx0xxx0xxxx0xx0xxxxxxxxxx0x0xxxxx0xxxxx0x0xx0xxxx0xxxxxxxxxxxxxx0xx0xxxxxx0xxx0xx0x00xxxxx0x0xxxxxx0xxxxxx0xxxxxxx0xxxxxxx0xxxxxxxxxx00xxxxx00xxxxxxxxxxxx0xxx00xxxxxx0xxx0xxxxxx0xxx0xxxxx00xxxxxx0xxxxxx00xxxxxxxxxxx0x0xx00xxx000xx0xxxx11xx1xxxxxx11xxxxx1xxxxxxxxxxxxx1xxxxxxxxx1xxxxxxx1xxxxxxxxxxxxxxxxxxxxxxxxx1xxxxx1xxxxx1x1xx1xxxxxxxxxx1xxxxx1xxxx1x1xxxxxxxxx1xxxxx1xxxxxxx11xxxxxxxx1x11xxxxxxxxx1xx11xx1xxxxxxxxxxxxxxxxxxxx1x1xx11xx1xxxxxxxx1xxx11xxx11xxx1xxx11x1xxxxxxxxx1xxx1xxxxxx1xx1xx1xxxxxxxxx111x1x1xxxxxxxxx1xxxxxxxxxxxx1xxx1xxxxxx1xxxx1xxxxxxxxxxxxx1xxxx1xxxx1x1xxx1xxxxxxxxx1xxxxxxxxxxx1xxxxxxxxxx1x11xxxxxxxxxxxx0x1xxxxxx00x01xxxxx1xxxxx1x1x1xxxx1xxxx1xxxxxxxxxxxxx111xxxxxxxxxxxx1xxxxx1xxxxxxx1xx1xxxxxxxx1xxxxxx1xxxx1xxxxxxx1xxxx1xxxxxx1xxxxxxx0xxxx1x1xxxxxxxxxxxxxxxxxxxxxxx1xxx1xx1xxxxxxxxx1xxxxxxxx1x1xxxxx11x1xxxxxxxx1xxxxxxxxxxx1xxxxxxxxxx1xxxxx1xxxxx1xxxxxxx1xxxxxxxxxxxx11xxxxxxxxxxxxxxx1x1xx11x1xxxxxx1xxxx1x1xxx1xxxxxxxxxxx1x1xxxxxx1xx1x1xxx11xxx1xx1xx1xxxxxxxx1xxxx1xxxxxxxxx1xxx11xxx111xxxx1xxxx1xxxxxxxxxxxxxxxx1xx11xx1xxx11xx1xxxxxxx11x11xxx1xx1xx1xx1xxxxxx1xxxx1xxxx1x1xxxxxxxx1xxxxxx11x1x1x1x1x1x1xx1xxxx1xxxx1xxxx1xxxxxxxxxx1xxx1xxxxxx1xxxxx1xx1xxxx1x1xxxxxxxx1xxxxxxx110xxxxxxxxxxxx0xxxxx0xxxx0x0x0xxxxx0xx0x00xxx0xx0xxx0xxx0xxx0xxxxxxxxxxxxxx00x00xx0xx0xxxx0xxxxxx0xxxxxx00xxxxx0xxxxxxxxxxxxxxx0xxxxxxx0xxxxxxxxx0xxxxx0xxxxxxx0xxxxxxxxxxxxx0xxxxxxxxxxx000xx000x0xxxx0xx0xx0xxxx0xxx0xx0x0xxxx00xxxxxx0xxxxx00xxxxxxxx0xx0xx0000xx00xxxxxxxxx0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0xxx0x000xxxxxxxx0xxx000xxxxxx00xx0x0xx0xxxxx0xx0xx0xxxxxxx0xxxxxxxx0x1x0xxxxxxxxxxxx0xxxxxxxxxxxxxx0x0x1xx0xxxx0x0xxxx0xxxx0xxx0x0xx0xxx0x0x00x0xxxx00x0xx0xxxxxxxxxxxx00xx0xxxx0xxx0x00xxx0xx00xx0xxxxxxxx0xxxxxxxxxxxxx0xxxx0xxxxxxxxxxxxxx0xxxx0xxxxxx0xxxx00xxxxxxxxxxxxx0xxxxxxxxxxxxxx0xxxxxxxxxxxxxxx0x0xxxxxxx0xxxxxxx0x0x0x0xxxx0xxx0xx0xxxxx0xxxx0x1x1xxx1x1xx0xxxxx0xxxxx0xxxxx1xxxxxxxx0xxx00xxxxxxx0xxxxxxxxxxxxxxxxxxxxxxx00xx0x0xx0xx00xxxxxxxxxxx0xxxxxxxxxx0xxx0xxxxxxxx0xxxx0xxx00xxxx000x0xxxxx0x0xxxxxxx0xx0xxx0xxxxxx0xxx0xxx0xxxxxxxxxxxxxxxxxxxxxxx00xx0xxxxxxx0x00x0xxxxxxxxxx0xx0xxxxx00xxxxx10xx1xx11xxxxxxx0x1x00xxx0xxxx1x0xx0xxx0xxxxxxxxxx00x0xx0xxxxx0xxxxxx0xxxxxx0xxxx0xxxxxx0xxxxxxxx0xxxxxxx00xxx0xxxxxxx0xxxxxxxxxxxxxx0xxxx000x0xxxxxxxxxxxx0xxxxxxx0xxxxxxxxxxxxx0x0xxx0xxxxxx0xx0x0xxxxxxxxxxxxxxxx0x0xxxxxxxxxxxxxxxxxxx0xx0xxxx0xxxxxx0xxxxxxxxxxx0x1x00x0xxxxxxxx0xxxxxxxxxxx0xxxx0xxxxxxxx00xxxxxxxxx0xx0xxxxxxxx0xxxxxxxx0xxxxxxx0xx0xx0xxx0xxxx0xxx1xxx0xxxxxxxxxxxxx0x0xx0x0xxxxxxxxx0xxxxxxx0xxxxxxxxxx0xxxxxxxx11xxxxx0xxxx0xxxxxxxxxx0x0xxxx0xx0xxxxx0xxx0x0xxxxxx0xxxx0xxxxxxxx1xxxxxxxxx0xxxxxxxxxx1xxxxxxxxx1xxxxxxx000xxxxxxx000x1xxxxxxxx00xxxx0xxx0xxxxxxxxxxxxx0x0xx0xxx00xx1xx0xx0x0xxxxx0xxx0xxxxxx0xxx00xxxxxxx0x0xxxx0x0xx0x0xx0xxxxx0x0xxxxx0xxxxxxxxxxx0xxx00xxxxxxx0x1xx1101xxxxxxxxxxxx0xxxxx0xxxxxxxxxx0xxxxx0xxxxxxxxxxx0xxxxxx00xx0xxxxxxxxxx00xxxxxxxxxx0x0xxxxxxxx0xxx0xxxxx0xxxxxxx0xxx0xx0xx0xxxxx0xxxxx0xxxxxxxxx0xxx0x0x0xxxxx0xxxxx0x0xxxx0x0xxxxxx0xxxx0xx0xxxxx00x0x0xxx0x0x00x00xxxx0xxx0xxx00xx0xx0xxxxxx0xxxxx0x00xxx0xx00xxxxxxxxxxx0xx0xxxxxxxxxxxxxxxxx00xx0xxxx0xx00x0x0xxxxxxxxx0xxxxxxxxxx0xxxxx0xxx0xxxxxx0xxxx0x0x0xxxxx0xx000xx0xxxxxxxxx00000xxxx0xxx0xxxxxx0xxxxx00xxxxxxxxx0x0xxxxx00xxxxxx0xxxxxx0xxxxxxx0xxxxxxxx0xxxxxxxxxxxxx0xxx0x000xx00xxx00xxxx0xxxxxxxx0xx0xxx0xxxxxx00xxxx00xxxxx0xxxxxx0xxxxxxxx00xxx000x1xxxxxxxxxxxxxxx0xxxx1xxxxxxx1xxx1xxxxxx10xxxxxxxxxxx1xxxxxxx1x0xxxxxxxxxx0x0xxx0xxxxx0xx0xx0xx0xx0xxx0xxxxx00xxxxxxxxxxx0xxxxxxxxx0xxxxxx0xxxxx1xxxxxxx0xx0xxx0xxx0xxxxxxxxxxxx0xx0x0x00xx0xxxxx0xxxx0xx0xxxxxxxxx0xx0xx0xxxx0xxxx1xxxxx0xxxxxxxx0xx0xx0xx0xxxx00xxxxx0xxxxxxxx0x0xxx0x0xxx0x0xxx0xxxxxxxxxxx0xxxx0xxxxxxxxxxxxxxxxxxxxx00xx000xx0xx0xxxxxx00xxxxxxxx0xxxx0xxxxxxx00xxxxxxxxxxxxx0xxx0xxxxx0xxxxxxxxxxxx0xxxxxx000xxxxx0xxxxx00xxxxxxxxxxxxx0x0xxxxxx0xxxxxx0xxx00x00xxxx000xxx0xx0xx0xxxxxxx0xxx0xxxxx0xxxxxx0xxxxxxxxxxxxxx0xxxxx0xxxxxx0xxxxxx0x0xxxxxxx0xx000xxxxxx0xxxxxxxxxxxxx00xxxxxx0xx0xxxxxxxxxxxx0xxx0x0xxxxxxxxxxx0xxx00xxx0x0xx0xxxxxxxxxxxxxxxxx0xxxxx0xxxxxxxxx0xxxxxxx1xxxxxxxxxxxxx0000xxxxxxxxxxxx0xxxxxxxx00xx0x0xxxxxxxxxx0xx1xxxx11xxx1xxxxxxx1"},"chrono":{"s":"t11758.u226.e2996","p":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx00000000000000000010111110000000111100000001111100000100000100001111011011011110111111011001100111100001100000000000101000100111111100000001111110000101110000000000011111110000000000001010000001011001000011000000111111001101000100000011110000001110111111111111111111111111111111111111111111111011111100100011011111111011101111111100000110000110000010000010000000001000000001010000111000100001000101111100001111100000011000001100000000000111100010111111111111011101110111111101001111111111100001011111111110100010111101011110001111111111111111111101101111011000111100011110000000011000000001000000110000000000110000000000001100000000000010000011111100001111111111011100010000101000000000000000010011000000010000000000000000000000000000000000000000010111111110000011011111011100111011110000011010000000000011100000000001101100000000001101000101100000000000001100000111000011110000111111100000111100000101111000011011001100000011000000010001000000011111111000000000000000000000000000000000000000000011111111110011111100111010000110001000000000000000000001000000010000000000110000000001100000011100100011111001101110111111000111111110100000110111100111000000000100000100011100000111100000000001101111111100111110110000001110101000001111101111111100111111110000101111111111111110111111011110011011101011111111100011111111000000000111111100000111000011101010011111111001111101111111111111111011001111111011111111111111111111111111111111111111011111110111100111000110000011100000000000001000000111000110010111111011110111111001100101100001111011011111111111110001000011110010001000111011000001111000011001111000000000000000000000000000000000000000000000000000001111110010011000010111111111111111111111111111110001101110111111111111111001000111111110001111110001100000000110010000000000000000000000011111110001111111011011111111111101110000001100000000010001001100111011111100111111110011111111110010011000001101111111111101111101100000000000010000000000100011000000000000110000000110000001111110011111011001111111111111001111111111110001001000111110100001111110000001000100000001011111011111111011111111001111111111111110110111111111101110000001001000001001011100000010000001100010000100011100000100011110011111111001011111101000111100111111011111110111111000111111001100000000000000000000000000000000000000000000000000011001111111111111111111111111111111111111111111111011111100000001101111111100000011000101000000100000000001100000000110000000000000000000000000000000011100000001110000011111111011000000011111111111000000111110000111100010000000000000000000001000000000000000000000000000000000000000000000000000100000000000010100011111011111111011111100110010001011100000000011000000000011001100010011111001100000000100000001111111111110111111111111111111111111110111011111001111011100111111100001011111101111111111111111110110111110111111111111111111111111101111110001111001110011111111000101111111010111111011001100111101110001111100000000000000000000000000001100110000100010001111111110110110000111"},"chunk":{"s":"t1024.e1024.t4096.e1024.t1024.e1024.t5764","p":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0000000000011101100111111111000000000000000000000000000000000000000000001000000000000000000000000000000000000111100000001110000000000000100000000000000011000111111000000110000000001001001111001001111100000000010110000011100110001000100000000000000000011000000000111100000000000000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111111111111111111111111111101001111110011111111111000110000000100110100001101111100011100011001100000000000000000000000000010000110000000000011100011000000000000000000000100001111110000000000001111111111111111111111101110000000001000100000000000010001100111110001000001110001111111101111111001110110000000000000110000000000000011111111111111100000111111111000000000000000111011000111010011101100011011100000000000000110001000010000000000001001000000000000000011000000011000000010000000000001000000001000011110010011011000100001110001100011000000011100000111101001110111111111100111111001111111111111100100011100010000111011010110011111110111101100001001100xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx0000000000000000000001100000000111000111000000000001100111100000000000000000001000000010000000000000000000000000000000000000000000000000000000000111000001111111110000011010001100000000001100000111000000000001110000000000000000001111111111111100100100000000000000000000000000000000000000000000000000000000000100000100000000000001100000000000000001010000000000000000000000000000000011101100000000100000000010000000000000000000000000000000000000000000000000000000001110001111100000000000000000000000000000000000000000000000000000100000000000000001001000111100000100111111111111111111111111111111111111111111111111111111111000101011111111011111111111110111111111111111110011111101000000000000000000000000000000000001000000000000000000000000000000000000000000000000000011000000000000000000000000110000011010001000000100000000011110111111111101111111111111111111111111110000111111111000111111111011111111111111110000111111110011111111111111111111111111111111111001110111001111111111111011111111011111001111111111111111111111111111xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1111111111111111111111111111100000000111111111111111111100100011011101100111010000011111100111000000011000000000000000001110100000000000000000010000000011100110000001110000000000000001111111000000100111000000000000000000000011000000000000000000000001000000000000000001000001111100000000000000000000000000000000010001110000000000001111111111111110110111110000011001100111100110011111111111101001111111000111111011011110000000000010000000000100000000000000000000000100000000000000000000000000000001100000000000000101100000000000000110000000000000000000000001100111110011110000000001111110000000000010100000001001100000001111000000000000010000000000000000000000000000000000000000000000000000101000000000000000000001010000111111000000000001000000001000110000000000010011010111111001100011100001111100000000010011001110111110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100011100000000000000010000xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}};
+const labels = {random:"Random 80/20 split",chrono:"Chronological split",chunk:"Eight-second chunks"};
+function decodeRuns(s) {
+  return s.split(".").map(run => run[0].repeat(Number(run.slice(1)))).join("");
+}
+function demoData(k) {
+  const {s,p}=DEMO[k], truth=decodeRuns(DEMO.y);
+  const split=Array.from(decodeRuns(s),role=>role==="t"?"train":role==="e"?"test":"unused");
+  if (split.length!==DEMO.n || p.length!==DEMO.n || truth.length!==DEMO.n) throw new Error("Invalid example.");
+  return {name:labels[k],demo:k,split,yt:Array.from(truth,Number),
+          yp:Array.from(p,(v,i)=>split[i]==="test"?Number(v):null)};
+}
+
+function csvLine(line) {
+  const fields=[];
+  let s="",quoted=false,closed=false;
+  for (let i=0;i<line.length;i++) {
+    const c=line[i];
+    if (quoted) {
+      if (c!=='"') s+=c;
+      else if (line[i+1]==='"') { s+='"'; i++; }
+      else {quoted=false;closed=true;}
+    } else if (c===',') {fields.push(s.trim());s="";closed=false;}
+    else if (c==='"' && !s && !closed) quoted=true;
+    else if (c==='"' || (closed && c.trim())) throw new Error("Check the quotation marks in your CSV.");
+    else s+=c;
+  }
+  if (quoted) throw new Error("Use one record per line, without embedded line breaks.");
+  fields.push(s.trim());
+  return fields;
+}
+function parseCSV(text,name) {
+  const lines=text.replace(/^\uFEFF/,"").split(/\r\n|\n|\r/).filter(l=>l.trim());
+  if (lines.length<3) throw new Error("Include a header, training rows and test rows.");
+  const names=csvLine(lines[0]);
+  const [y,p,r]=["y_true","y_pred","split"].map(k=>{
+    const index=names.indexOf(k);
+    if (index<0||index!==names.lastIndexOf(k)) throw new Error("Include y_true, y_pred and split exactly once. Use predictions rather than raw EEG data.");
+    return index;
+  });
+  const yt=[],yp=[],split=[];
+  function asLabel(s,row) {
+    if (!/^[+-]?\d+(?:\.0+)?$/.test(s) || !Number.isSafeInteger(Number(s))) throw new Error("Use integer class labels and supply every test prediction. Check record "+row+".");
+    return Number(s);
+  }
+  for (let i=1;i<lines.length;i++) {
+    const a=csvLine(lines[i]);
+    if (a.length!==names.length) throw new Error("The number of fields changes in data record "+i+".");
+    if (!["train","test","unused"].includes(a[r])) throw new Error("Use train, test or unused in the split column. Check record "+i+".");
+    split.push(a[r]);
+    yt.push(asLabel(a[y],i));
+    yp.push(a[r]==="test"?asLabel(a[p],i):null);
+  }
+  return {name,split,yt,yp,demo:null};
+}
+function nearestTrain(split) {
+  const n=split.length,dist=new Float64Array(n).fill(Infinity),nearest=new Int32Array(n).fill(-1);
+  let last=-1;
+  for (let i=0;i<n;i++) {
+    if (split[i]==="train") last=i;
+    if (last>=0) { dist[i]=i-last; nearest[i]=last; }
+  }
+  last=-1;
+  for (let i=n-1;i>=0;i--) {
+    if (split[i]==="train") last=i;
+    // Keep the earlier training row when the two distances are equal.
+    if (last>=0 && last-i<dist[i]) { dist[i]=last-i; nearest[i]=last; }
+  }
+  return {dist,nearest};
+}
+function balancedAccuracy(ix,yt,predict) {
+  const counts=new Map();
+  for (const i of ix) {
+    if (!counts.has(yt[i])) counts.set(yt[i],[0,0]);
+    const v=counts.get(yt[i]);
+    v[0]++;
+    if (yt[i]===predict(i)) v[1]++;
+  }
+  let total=0;
+  for (const label of [...counts.keys()].sort((a,b)=>a-b)) {
+    const [n,correct]=counts.get(label);
+    total+=correct/n;
+  }
+  return total/counts.size;
+}
+function risk(exposure,model,base) {
+  if (exposure>=0.50 && base>=model-0.05) return "HIGH RISK";
+  return exposure>=0.10?"ELEVATED RISK":"LOW RISK";
+}
+function audit(data,fs,horizon) {
+  if (!Number.isFinite(fs) || fs<0.000001) throw new Error("Enter a positive sampling rate of at least 0.000001 Hz.");
+  if (!Number.isFinite(horizon) || horizon<0) throw new Error("Enter a horizon of zero seconds or more.");
+  const {split,yt,yp}=data;
+  if (!split.includes("train")) throw new Error("The file has no training rows.");
+  const te=[];
+  for(let i=0;i<split.length;i++) if(split[i]==="test") te.push(i);
+  if (!te.length) throw new Error("The file has no test rows.");
+  if (new Set(te.map(i=>yt[i])).size<2) throw new Error("Include at least two true classes in the test set for a meaningful comparison.");
+  const {dist,nearest}=nearestTrain(split);
+  const intervals=te.map(i=>dist[i]/fs).sort((a,b)=>a-b);
+  const med=(intervals[Math.floor(te.length/2)]+intervals[Math.floor((te.length-1)/2)])/2;
+  const exposure=intervals.filter(t=>t<=horizon).length/te.length;
+  const claimed=balancedAccuracy(te,yt,i=>yp[i]);
+  const base=balancedAccuracy(te,yt,i=>yt[nearest[i]]);
+  const verdict=risk(exposure,claimed,base);
+  const limits=[0.05,0.25,0.5,1,2,4,10,Infinity];
+  const bins=limits.map((hi,k)=>{
+    const lo=limits[k-1]||0;
+    const ix=te.filter(i=>dist[i]/fs>lo&&dist[i]/fs<=hi);
+    const lab=!lo?"≤ "+hi+" s":hi===Infinity?"> "+lo+" s":lo+"–"+hi+" s";
+    const acc=new Set(ix.map(i=>yt[i])).size<2?null:balancedAccuracy(ix,yt,i=>yp[i]);
+    return {lab,n:ix.length,acc};
+  }).filter(b=>b.n>0);
+  return {fs,horizon,med,exposure,claimed,base,verdict,n:te.length,bins};
+}
+const explanation={
+  "HIGH RISK":"Copying a nearby training label matches or exceeds the model’s score within the five-point allowance. Test the model on separate time blocks before drawing conclusions.",
+  "ELEVATED RISK":"A sizeable share of the test rows sits close to training data. Compare performance on later, separated time blocks.",
+  "LOW RISK":"Few test rows fall inside this horizon. The result only addresses the risk from nearby training rows."
+};
+
+const $=id=>document.getElementById(id);
+const pct=x=>(x*100).toFixed(2)+"%";
+const count=n=>n.toLocaleString("en-US");
+const duration=x=>x<1?(1000*x).toLocaleString("en-US",{maximumFractionDigits:3})+" ms":x.toLocaleString("en-US",{maximumFractionDigits:3})+" s";
+let current=null,report=null,requestId=0;
+
+function draw(canvas,roles,n) {
+  const width=Math.max(1,Math.round(canvas.clientWidth)),height=Math.max(1,Math.round(canvas.clientHeight));
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=width*dpr;
+  canvas.height=height*dpr;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(dpr,dpr);
+  const style=getComputedStyle(document.documentElement);
+  const palette=["--slate","--red","--grey"].map(k=>style.getPropertyValue(k).trim());
+  for (let x=0;x<width;x++) {
+    const a=Math.floor(x*n/width),b=Math.max(a+1,Math.floor((x+1)*n/width));
+    const counts=[0,0,0];
+    for (let i=a;i<b;i++) counts[roles[i]==="train"?0:roles[i]==="test"?1:2]++;
+    let y=0;
+    for (let j=0;j<3;j++) {
+      const h=height*counts[j]/(b-a);
+      if(h>0) {ctx.fillStyle=palette[j];ctx.fillRect(x,y,1,Math.ceil(h));y+=h;}
+    }
+  }
+}
+function redraw() {
+  if (!current||!report) return;
+  const roles=current.split,n=roles.length;
+  draw($("whole"),roles,n);
+  const z=Math.max(1,Math.min(n,Math.round(10*report.fs)));
+  $("zoom").hidden=$("zoomTitle").hidden=z===n;
+  if (z<n) {
+    $("zoomTitle").textContent="First "+duration(z/report.fs);
+    draw($("zoom"),roles,z);
+  }
+}
+function element(tag,text) {
+  const e=document.createElement(tag);
+  e.textContent=text;
+  return e;
+}
+function showBins(bins) {
+  const parent=$("bins");
+  parent.replaceChildren();
+  for (const b of bins) {
+    const row=element("div","");
+    row.className="barRow";
+    const h=element("div",b.lab);
+    h.append(element("small",count(b.n)+(b.n===1?" test row":" test rows")));
+    const track=element("div",""),bar=element("div","");
+    track.className="track";
+    bar.className="fill";
+    bar.style.width=(100*(b.acc||0))+"%";
+    track.append(bar);
+    row.append(h,track,element("b",b.acc===null?"—":pct(b.acc)));
+    parent.append(row);
+  }
+  $("binNote").textContent="Intervals include their upper endpoint. The displayed groups are fixed. Changing the exposure horizon only affects the exposure calculation and risk level.";
+}
+function status(message) {
+  report=null;
+  $("result").hidden=$("dist").hidden=true;
+  $("err").textContent=message;
+}
+function render() {
+  try {
+    const r=audit(current,$("fs").valueAsNumber,$("near").valueAsNumber);
+    report=r;
+    $("err").textContent="";
+    $("result").hidden=$("dist").hidden=false;
+    $("verdict").dataset.v=r.verdict;
+    $("vsrc").textContent=(current.demo?"EEG example · ":"Local file · ")+current.name;
+    $("vword").textContent=r.verdict;
+    $("vwhy").textContent=explanation[r.verdict];
+    $("model").textContent=pct(r.claimed);
+    $("base").textContent=pct(r.base);
+    $("exposed").textContent=pct(r.exposure);
+    $("median").textContent=duration(r.med);
+    $("timelineTitle").textContent="Training and test rows across "+duration(current.split.length/r.fs);
+    const nTrain=current.split.filter(t=>t==="train").length;
+    $("nRows").textContent=count(nTrain)+" training rows · "+count(r.n)+" test rows · "+count(current.split.length-r.n-nTrain)+" unused rows";
+    $("auditMode").textContent="Exposure horizon of "+duration(r.horizon);
+    showBins(r.bins);
+    redraw();
+  } catch(e) {status(e.message);}
+}
+function select(data) {
+  current=data;
+  document.querySelectorAll("#presets button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===data.demo)));
+  $("fs").disabled=Boolean(data.demo);
+  if (data.demo) { $("fs").value=String(DEMO.fs);$("near").value="1"; }
+  $("setting").textContent=data.demo?"EEG examples use 128 samples per second. The horizon sets the largest distance that counts as exposure.":"Enter the number of rows per second for your file. The horizon sets the largest distance that counts as exposure.";
+  render();
+}
+async function load(file) {
+  if (!file) return;
+  const id=++requestId;
+  current=null;
+  document.querySelectorAll("#presets button").forEach(b=>b.setAttribute("aria-pressed","false"));
+  status("Reading your local file…");
+  try {
+    if (file.size>20000000) throw new Error("Choose a CSV of 20 MB or less.");
+    const text=await file.text();
+    if(id===requestId) select(parseCSV(text,file.name));
+  } catch(e) {if(id===requestId) status(e.message);}
+}
+document.querySelectorAll("#presets button").forEach(b=>b.addEventListener("click",()=>{
+  ++requestId;
+  select(demoData(b.dataset.k));
+}));
+$("file").addEventListener("change",e=>{load(e.target.files[0]);e.target.value="";});
+const drop=$("drop");
+for(const event of ["dragenter","dragover"]) drop.addEventListener(event,e=>{e.preventDefault();drop.classList.add("over");});
+for(const event of ["dragleave","drop"]) drop.addEventListener(event,e=>{e.preventDefault();drop.classList.remove("over");});
+drop.addEventListener("drop",e=>load(e.dataTransfer.files[0]));
+for(const id of ["fs","near"]) $(id).addEventListener("input",()=>{if(current) render();});
+$("save").addEventListener("click",()=>{
+  if(!report) return;
+  const r=report;
+  const out={
+    tier:1,fs:r.fs,n_test:r.n,horizon_s:r.horizon,exposure:r.exposure,
+    median_distance_s:r.med,claimed_bacc:r.claimed,proximity_baseline_bacc:r.base,
+    verdict:r.verdict,reason:explanation[r.verdict],
+    distance_groups:r.bins.map(b=>({interval:b.lab,n_test:b.n,model_bacc:b.acc}))
+  };
+  const link=document.createElement("a");
+  link.download="temporal-leakage-tier1.json";
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+});
+window.addEventListener("resize",redraw);
+select(demoData("random"));
+
+</script>
+</body>
+</html>

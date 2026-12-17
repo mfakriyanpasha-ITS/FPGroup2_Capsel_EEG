@@ -1,0 +1,13 @@
+segment,start_s,duration_s,duration_ge_1s,in_onset_test,both
+2,1.46875,5.3359375,True,False,False
+4,10.4375,2.359375,True,False,False
+6,17.0,3.5703125,True,False,False
+8,22.65625,0.2109375,False,False,False
+10,26.109375,7.890625,True,False,False
+12,40.96875,5.34375,True,True,True
+14,51.9765625,18.7578125,True,True,True
+16,86.7578125,7.5859375,True,True,True
+18,99.4375,0.3359375,False,True,False
+20,101.375,0.40625,False,True,False
+22,111.0703125,0.5625,False,True,False
+24,116.8671875,0.1640625,False,True,False

@@ -1,0 +1,8 @@
+Statistic,Raw file (4 spikes kept),Cleaned (4 spikes interpolated),Source-notebook value
+"Lag-1 autocorrelation, F7",0.42596175908679995,0.9842226524906715,NB3 reports +0.426 (raw)
+"Lag-1 autocorrelation, channel median",0.11296896734757844,0.9766443427532991,NB1 reports 0.91-0.99 (cleaned)
+"Lag-1 autocorrelation, channel minimum",-0.0001965489018305969,0.9099715965472642,
+"Pearson r, AF3-AF4",0.012070485551807966,0.9430133848466062,NB3 reports r = +0.012 (raw)
+"Spearman rho, AF3-AF4",0.8974912860432045,0.8973872601194465,Rank statistic is robust to the spikes
+Strongest raw Pearson pair: FC5-O1,0.9999610708874132,0.39572150067131806,NB1: 'perfect' raw correlations are spurious
+"Cohen's d (closed - open), F7",-0.16134074632937453,-0.24488876193804057,NB3 reports d = -0.161 (raw)
